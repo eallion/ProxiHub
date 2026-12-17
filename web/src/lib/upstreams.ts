@@ -135,6 +135,22 @@ export const BUILTIN_UPSTREAMS: ReadonlyArray<BuiltinUpstreamOption> = [
     host: "cgr.dev",
     keywords: ["cgr", "cgr.dev", "chainguard"],
   },
+  {
+    id: "redhat",
+    label: "Red Hat Container Registry",
+    kind: "registry",
+    upstream: "https://registry.access.redhat.com",
+    host: "registry.access.redhat.com",
+    keywords: ["redhat", "red-hat", "rhel", "ubi", "registry.access.redhat.com", "registry.redhat.io"],
+  },
+  {
+    id: "suse",
+    label: "SUSE Container Registry",
+    kind: "registry",
+    upstream: "https://registry.suse.com",
+    host: "registry.suse.com",
+    keywords: ["suse", "sles", "bci", "registry.suse.com"],
+  },
 
   // Git Hosting Platforms
   {
@@ -313,6 +329,8 @@ const PLATFORM_SHORT_NAMES: Record<string, string> = {
   lscr: "LinuxServer",
   elastic: "Elastic",
   cgr: "Chainguard",
+  redhat: "Red Hat",
+  suse: "SUSE",
   github: "GitHub",
   gitlab: "GitLab",
   bitbucket: "Bitbucket",

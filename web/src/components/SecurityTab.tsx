@@ -11,27 +11,52 @@ interface SecurityTabProps {
   onSaved: () => Promise<void>;
 }
 
-const INTERNAL_CIDR_PRESETS: ReadonlyArray<{ cidr: string; label: string }> = [
-  { cidr: "127.0.0.0/8", label: "127.0.0.0/8 (IPv4 本机回环)" },
-  { cidr: "::1/128", label: "::1/128 (IPv6 本机回环)" },
-  { cidr: "10.0.0.0/8", label: "10.0.0.0/8 (RFC 1918 私网 / WireGuard、OpenVPN 等常见组网)" },
-  { cidr: "172.16.0.0/12", label: "172.16.0.0/12 (RFC 1918 / Docker 默认网桥 / Cloudflare WARP)" },
-  { cidr: "192.168.0.0/16", label: "192.168.0.0/16 (RFC 1918 传统局域网)" },
-  { cidr: "169.254.0.0/16", label: "169.254.0.0/16 (IPv4 链路本地 / APIPA)" },
-  { cidr: "fe80::/10", label: "fe80::/10 (IPv6 链路本地)" },
-  { cidr: "100.64.0.0/10", label: "100.64.0.0/10 (RFC 6598 CGNAT / Tailscale、Headscale、NetBird 等 Mesh 组网)" },
-  { cidr: "100.96.0.0/12", label: "100.96.0.0/12 (Cloudflare WARP / Cloudflare Mesh 默认 IPv4)" },
-  { cidr: "10.126.126.0/24", label: "10.126.126.0/24 (EasyTier 默认虚拟网段)" },
-  { cidr: "10.147.17.0/24", label: "10.147.17.0/24 (ZeroTier 常用虚拟网段)" },
-  { cidr: "10.8.0.0/24", label: "10.8.0.0/24 (OpenVPN 常见默认网段)" },
-  { cidr: "192.168.100.0/24", label: "192.168.100.0/24 (Nebula 常见示例网段)" },
-  { cidr: "198.18.0.0/15", label: "198.18.0.0/15 (TUN / Clash、Mihomo 等代理虚拟网卡)" },
-  { cidr: "fc00::/7", label: "fc00::/7 (IPv6 ULA 私有网段 / ZeroTier、EasyTier 等 IPv6 组网)" },
-  { cidr: "fd7a:115c:a1e0::/48", label: "fd7a:115c:a1e0::/48 (Tailscale / Headscale IPv6)" },
-  { cidr: "2606:4700:0cf1:1000::/64", label: "2606:4700:0cf1:1000::/64 (Cloudflare WARP / Cloudflare Mesh 默认 IPv6)" },
+const INTERNAL_CIDR_GROUPS: ReadonlyArray<{
+  title: string;
+  items: ReadonlyArray<{ cidr: string; desc: string }>;
+}> = [
+  {
+    title: "本机回环",
+    items: [
+      { cidr: "127.0.0.0/8", desc: "IPv4 本机回环" },
+      { cidr: "::1/128", desc: "IPv6 本机回环" },
+    ],
+  },
+  {
+    title: "私有局域网 / VPN",
+    items: [
+      { cidr: "10.0.0.0/8", desc: "RFC 1918 私网；WireGuard、OpenVPN 等常见组网" },
+      { cidr: "172.16.0.0/12", desc: "RFC 1918 私网；Docker 默认网桥、Cloudflare WARP" },
+      { cidr: "192.168.0.0/16", desc: "RFC 1918 传统局域网" },
+      { cidr: "10.8.0.0/24", desc: "OpenVPN 常见默认网段" },
+      { cidr: "192.168.100.0/24", desc: "Nebula 常见示例网段" },
+    ],
+  },
+  {
+    title: "链路本地",
+    items: [
+      { cidr: "169.254.0.0/16", desc: "IPv4 链路本地 / APIPA" },
+      { cidr: "fe80::/10", desc: "IPv6 链路本地" },
+    ],
+  },
+  {
+    title: "虚拟组网 / Mesh / 代理 TUN",
+    items: [
+      { cidr: "100.64.0.0/10", desc: "RFC 6598 CGNAT；Tailscale、Headscale、NetBird 等 Mesh 组网" },
+      { cidr: "100.96.0.0/12", desc: "Cloudflare WARP / Cloudflare Mesh 默认 IPv4" },
+      { cidr: "10.126.126.0/24", desc: "EasyTier 默认虚拟网段" },
+      { cidr: "10.147.17.0/24", desc: "ZeroTier 常用虚拟网段" },
+      { cidr: "198.18.0.0/15", desc: "Clash / Mihomo 等 TUN 模式虚拟网卡" },
+      { cidr: "fc00::/7", desc: "IPv6 ULA 私有网段；ZeroTier、EasyTier 等 IPv6 组网" },
+      { cidr: "fd7a:115c:a1e0::/48", desc: "Tailscale / Headscale IPv6" },
+      { cidr: "2606:4700:0cf1:1000::/64", desc: "Cloudflare WARP / Cloudflare Mesh 默认 IPv6" },
+    ],
+  },
 ];
 
-const INTERNAL_PRESET_SET = new Set(INTERNAL_CIDR_PRESETS.map((p) => p.cidr));
+const INTERNAL_PRESET_SET = new Set(
+  INTERNAL_CIDR_GROUPS.flatMap((group) => group.items.map((item) => item.cidr)),
+);
 
 function listToLines(items: string[] | undefined): string {
   return (items ?? []).join("\n");
@@ -439,7 +464,7 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
           </div>
           <div className="space-y-2">
             <Select
-              label="全局代理接入限制"
+              label="全局代理接入限制（必须与域名解析方式一致）"
               hideLabel={false}
               value={globalAccessMode}
               onValueChange={(v) => {
@@ -456,8 +481,8 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
               }}
             >
               <Select.Option value="any">不限（any）</Select.Option>
-              <Select.Option value="direct">公网直连（direct，直接解析到 ProxiHub）</Select.Option>
-              <Select.Option value="cdn">公网代理（cdn，Cloudflare CDN/Tunnel、EdgeOne、CloudFront 等）</Select.Option>
+              <Select.Option value="direct">公网直连（direct）</Select.Option>
+              <Select.Option value="cdn">公网代理（cdn）</Select.Option>
               <Select.Option value="internal">内网（请配置内网 IP/CIDR）</Select.Option>
             </Select>
             {globalAccessMode === "internal" && (
@@ -483,58 +508,84 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
           <div>
             <h3 className="text-base font-semibold">内网网段定义、可信代理与上游出站</h3>
             <p className="text-xs text-kumo-subtle">
-              支持局域网、VPN、Mesh 虚拟组网等网段定义；勾选后可用于「内网」接入限制判定。
+              内网 CIDR 用于将客户端归类为「内网」通道，供「内网（internal）」接入限制判定，不等同于 IP 黑白名单。
             </p>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="space-y-3">
+          <div className="space-y-2">
+            <div>
               <div className="text-xs font-medium">内网网段 CIDR（传统局域网 / VPN / 虚拟组网 / Mesh 组网）</div>
-              <div className="max-h-80 space-y-2 overflow-y-auto rounded-md border border-kumo-line bg-kumo-elevated/50 p-3">
-                <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-                  {INTERNAL_CIDR_PRESETS.map((preset) => (
-                    <label key={preset.cidr} className="flex items-start gap-2 text-xs cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={selectedPresetCidrs.includes(preset.cidr)}
-                        onChange={(e) => togglePresetCidr(preset.cidr, e.target.checked)}
-                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-kumo-line"
-                      />
-                      <span className="font-mono leading-snug">{preset.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label htmlFor="custom-internal-cidrs" className="block text-xs font-medium mb-1">
-                  自定义补充内网 CIDR（每行一个，默认留空）
-                </label>
-                <textarea
-                  id="custom-internal-cidrs"
-                  rows={2}
-                  value={customInternalCidrs}
-                  onChange={(e) => setCustomInternalCidrs(e.target.value)}
-                  className="w-full rounded-md border border-kumo-line bg-kumo-elevated p-2.5 font-mono text-xs"
-                  placeholder="默认留空；如需补充自定义私有网段可每行填写一个 CIDR"
-                  spellCheck={false}
-                />
-              </div>
+              <p className="mt-1 text-xs text-kumo-subtle">
+                按需勾选内置网段，仅勾选项与下方自定义项会写入 internal_cidrs。
+              </p>
             </div>
-
-            <div className="flex flex-col">
-              <label htmlFor="trusted-proxies" className="block text-xs font-medium mb-1">
-                可信前置代理 CIDR（允许传递 CF-Connecting-IP / X-Real-IP）
+            <div className="max-h-96 space-y-4 overflow-y-auto rounded-md border border-kumo-line bg-kumo-elevated/50 p-3">
+              {INTERNAL_CIDR_GROUPS.map((group) => (
+                <div key={group.title} className="space-y-1.5">
+                  <div className="text-xs font-medium text-kumo-subtle">{group.title}</div>
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {group.items.map((item) => {
+                      const checked = selectedPresetCidrs.includes(item.cidr);
+                      return (
+                        <label
+                          key={item.cidr}
+                          className={`flex cursor-pointer select-none items-start gap-2.5 rounded-md border px-2.5 py-2 text-xs transition-colors ${
+                            checked
+                              ? "border-kumo-line bg-kumo-base"
+                              : "border-transparent hover:bg-kumo-base"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => togglePresetCidr(item.cidr, e.target.checked)}
+                            className="mt-0.5 h-4 w-4 shrink-0 rounded border-kumo-line"
+                          />
+                          <span className="min-w-0">
+                            <span className="block break-all font-mono font-medium">{item.cidr}</span>
+                            <span className="mt-0.5 block leading-snug text-kumo-subtle">{item.desc}</span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div>
+              <label htmlFor="custom-internal-cidrs" className="block text-xs font-medium mb-1">
+                自定义补充内网 CIDR（每行一个，默认留空）
               </label>
               <textarea
-                id="trusted-proxies"
-                rows={6}
-                value={trustedProxies}
-                onChange={(e) => setTrustedProxies(e.target.value)}
-                className="flex-1 w-full rounded-md border border-kumo-line bg-kumo-elevated p-2.5 font-mono text-xs"
-                placeholder="每行一个反代或回源节点 CIDR，默认留空"
+                id="custom-internal-cidrs"
+                rows={2}
+                value={customInternalCidrs}
+                onChange={(e) => setCustomInternalCidrs(e.target.value)}
+                className="w-full rounded-md border border-kumo-line bg-kumo-elevated p-2.5 font-mono text-xs"
+                placeholder="默认留空；如需补充自定义私有网段可每行填写一个 CIDR"
                 spellCheck={false}
               />
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <div>
+              <label htmlFor="trusted-proxies" className="block text-xs font-medium">
+                可信前置代理 CIDR（允许传递 CF-Connecting-IP / X-Real-IP）
+              </label>
+              <p className="mt-1 text-xs text-kumo-subtle">
+                用于识别本机 Nginx、Docker 网桥、cloudflared 等上游网关，决定是否采信其转发的客户端 IP 请求头。
+              </p>
+            </div>
+            <textarea
+              id="trusted-proxies"
+              rows={4}
+              value={trustedProxies}
+              onChange={(e) => setTrustedProxies(e.target.value)}
+              className="w-full rounded-md border border-kumo-line bg-kumo-elevated p-2.5 font-mono text-xs"
+              placeholder="每行一个反代或回源节点 CIDR，默认留空"
+              spellCheck={false}
+            />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -667,7 +718,9 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
       <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-5 space-y-4">
         <div>
           <h3 className="text-base font-semibold">代理流量 IP / CIDR 黑白名单</h3>
-          <p className="text-xs text-kumo-subtle">仅过滤代理域名请求来源 IP，不影响控制台访问。</p>
+          <p className="text-xs text-kumo-subtle">
+            仅过滤代理域名请求来源 IP，不影响控制台访问；在接入限制之前独立执行，与上方「内网网段定义」相互独立（内网 CIDR 只用于通道归类，不会放行或拦截请求）。
+          </p>
         </div>
         <div className="max-w-md">
           <Select

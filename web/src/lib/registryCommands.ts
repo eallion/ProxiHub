@@ -22,6 +22,8 @@ const CANONICAL_EXAMPLE_IMAGES: Record<string, string> = {
   lscr: "linuxserver/plex:latest",
   elastic: "elasticsearch/elasticsearch:8.17.0",
   cgr: "chainguard/python:latest",
+  redhat: "ubi9/ubi:latest",
+  suse: "bci/bci-base:latest",
 };
 
 function detectRegistryKey(d: DomainBinding | undefined): string {
@@ -44,6 +46,8 @@ function detectRegistryKey(d: DomainBinding | undefined): string {
   if (up.includes("lscr.io")) return "lscr";
   if (up.includes("docker.elastic.co")) return "elastic";
   if (up.includes("cgr.dev")) return "cgr";
+  if (up.includes("redhat.com")) return "redhat";
+  if (up.includes("suse.com")) return "suse";
   return "custom";
 }
 

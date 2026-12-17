@@ -10,7 +10,7 @@ import {
   buildRegistryCommands,
   defaultExampleImage,
 } from "../lib/registryCommands";
-import { getPlatformDisplayName } from "../lib/upstreams";
+import { BUILTIN_UPSTREAMS, getPlatformDisplayName } from "../lib/upstreams";
 
 interface OverviewTabProps {
   overview: OverviewResponse;
@@ -56,6 +56,8 @@ function mirrorPriority(d: DomainBinding): number {
   if (id === "lscr" || up.includes("lscr.io")) return 11;
   if (id === "elastic" || up.includes("elastic.co")) return 12;
   if (id === "cgr" || up.includes("cgr.dev")) return 13;
+  if (id === "redhat" || up.includes("redhat.com")) return 14;
+  if (id === "suse" || up.includes("suse.com")) return 15;
 
   return 100;
 }
@@ -82,6 +84,12 @@ export function OverviewTab({ overview, onOpenDomains }: OverviewTabProps) {
   const allEnabledDomains = useMemo(() => {
     return bindableDomains.filter((d) => d.enabled);
   }, [bindableDomains]);
+
+  const builtinUpstreamIds = useMemo(() => new Set(BUILTIN_UPSTREAMS.map((u) => u.id)), []);
+  const enabledDomainsDenominator = useMemo(() => {
+    const customEnabledCount = allEnabledDomains.filter((d) => !builtinUpstreamIds.has(d.id)).length;
+    return BUILTIN_UPSTREAMS.length + customEnabledCount;
+  }, [allEnabledDomains, builtinUpstreamIds]);
 
   const mirrorDomains = useMemo(() => {
     return allEnabledDomains
@@ -162,7 +170,7 @@ export function OverviewTab({ overview, onOpenDomains }: OverviewTabProps) {
               <button
                 type="button"
                 onClick={onOpenDomains}
-                aria-label={`查看或管理已启用代理域名，当前已启用 ${allEnabledDomains.length}/${bindableDomains.length}`}
+                aria-label={`查看或管理已启用代理域名，当前已启用 ${allEnabledDomains.length}/${enabledDomainsDenominator}`}
                 className="text-[11px] font-medium text-kumo-default hover:underline cursor-pointer"
               >
                 管理 →
@@ -175,7 +183,7 @@ export function OverviewTab({ overview, onOpenDomains }: OverviewTabProps) {
           <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs text-kumo-subtle">
             <span>已启用的代理域名:</span>
             <span className="tabular-nums text-kumo-default">
-              {allEnabledDomains.length}/{bindableDomains.length}
+              {allEnabledDomains.length}/{enabledDomainsDenominator}
             </span>
           </div>
         </Surface>

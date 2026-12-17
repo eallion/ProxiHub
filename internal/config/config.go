@@ -342,6 +342,22 @@ func DefaultConfig() Config {
 				AccessMode: AccessInherit,
 			},
 			{
+				ID:         "redhat",
+				Domain:     "redhat.example.com",
+				Kind:       KindRegistry,
+				Upstream:   "https://registry.access.redhat.com",
+				Enabled:    false,
+				AccessMode: AccessInherit,
+			},
+			{
+				ID:         "suse",
+				Domain:     "suse.example.com",
+				Kind:       KindRegistry,
+				Upstream:   "https://registry.suse.com",
+				Enabled:    false,
+				AccessMode: AccessInherit,
+			},
+			{
 				ID:             "gitlab",
 				Domain:         "gitlab.example.com",
 				Kind:           KindGitHub,

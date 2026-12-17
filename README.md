@@ -60,6 +60,8 @@
 | Registry | `lscr` | `https://lscr.io` |
 | Registry | `elastic` | `https://docker.elastic.co` |
 | Registry | `cgr` | `https://cgr.dev` |
+| Registry | `redhat` | `https://registry.access.redhat.com` |
+| Registry | `suse` | `https://registry.suse.com` |
 | Git | `github` | `https://github.com` |
 | Git | `gitlab` | `https://gitlab.com` |
 | Git | `bitbucket` | `https://bitbucket.org` |
@@ -80,7 +82,7 @@
 - **Registry**：OCI Registry v2 协议，支持自动补全默认命名空间、Bearer Token 自动交换与缓存、3xx CDN 重定向跨域剥离鉴权头与流式传输。`glcr` 代表 GitLab 容器镜像服务。
 - **Git**：**一域一平台**独立代理；支持 `git clone`/Smart HTTP、Git LFS Batch 重写、Release/Downloads 解析、Raw、Gist、API 分页 `Link` 重写及安装脚本内链改写；支持新增自建 Gitea/Forgejo/GitLab 实例。
 - **AI**：支持 `HF_ENDPOINT`、`HEAD` 元数据头（`X-Repo-Commit`、`X-Linked-Etag`、`ETag`）透传与 Xet CAS JSON 元数据重写。
-- 默认全部 **30 个内置服务预设**均预填为 **`*.example.com` 示例域名且关闭（`enabled: false`）**；控制台内 `*.example.com` 占位行无法直接启用，只有当您将其替换为自己的实际域名并开启开关后才会对外路由。
+- 默认全部 **32 个内置服务预设**均预填为 **`*.example.com` 示例域名且关闭（`enabled: false`）**；控制台内 `*.example.com` 占位行无法直接启用，只有当您将其替换为自己的实际域名并开启开关后才会对外路由。
 
 ---
 
@@ -307,10 +309,10 @@ sudo journalctl -u proxihub -f
 
 ### 3. 域名绑定页
 
-- 查看全部预设（30 项）与自定义代理服务（通过 Iconify / Simple Icons 与 Phosphor Icons 本地离线打包图标展示服务品牌标识）；`glcr` 代表 GitLab 容器镜像服务（`registry.gitlab.com`），`gitlab` 代表 GitLab Git 代码服务（`gitlab.com`）。
+- 查看全部预设（32 项）与自定义代理服务（通过 Iconify / Simple Icons 与 Phosphor Icons 本地离线打包图标展示服务品牌标识）；`glcr` 代表 GitLab 容器镜像服务（`registry.gitlab.com`），`gitlab` 代表 GitLab Git 代码服务（`gitlab.com`）。
 - **DNS 解析归属可视化**：通过 `GET /api/domains/dns` 异步查询真实绑定域名的 `A/AAAA` 与 `CNAME` 记录，在域名与「置顶」标签旁显示归属图标（命中 Cloudflare 官方 CIDR 合并显示单个 Cloudflare 图标，可见 `*.cfargotunnel.com` CNAME 时单独标记 `Tunnel`；解析到 VPS 公网 IP 或 RFC1918/CGNAT/ULA 等内网与虚拟组网 IP 时逐个显示，并支持多 IP 并排提示），支持「刷新解析」。
 - **类型筛选、列排序与置顶**：支持按代理类型筛选已添加真实域名的代理（自动过滤空域名及 `*.example.com` 占位项），点击表头（`服务 / 绑定域名`、`代理类型`、`上游目标`、`接入限制`、`启用`）可切换升序、降序或恢复默认顺序；点击每行右侧图钉按钮可将常用域名**置顶**（置顶条目在任意排序模式下均始终靠前）。
-- **上游目标智能搜索与协议补全**：在新增或编辑弹窗的「上游目标 URL」输入关键字（如 `quay`、`ghcr`、`gitlab`、`hf`）即可在下拉列表筛选内置支持的 30 个上游目标并自动同步推荐类型与参数；同时支持自定义输入，若省略协议会提示补全 `https://` 或 `http://`。
+- **上游目标智能搜索与协议补全**：在新增或编辑弹窗的「上游目标 URL」输入关键字（如 `quay`、`ghcr`、`gitlab`、`hf`）即可在下拉列表筛选内置支持的 32 个上游目标并自动同步推荐类型与参数；同时支持自定义输入，若省略协议会提示补全 `https://` 或 `http://`。
 - **导出域名绑定**：支持按当前排序与筛选条件导出，提供**仅导出域名**（`TXT` / `JSON` / `YAML`，适合批量配置 DNS 或 Nginx）与**导出全部信息**（`YAML` / `JSON`，含完整路由与改写参数）2 种模式。
 - **安全约束**：未设置真实域名的示例行（`*.example.com` 或留空域名）开关保持锁定关闭状态，只有替换为您的实际代理域名后方可开启。
 - **单域细粒度配置**：编辑弹窗中可单独覆盖该域名的接入限制（`跟随全局` / `不限` / `公网直连` / `公网代理` / `内网`），针对 Registry 设置默认命名空间或 Auth Realm，针对 Git 开启/关闭脚本改写与 Git LFS 改写，针对 Hugging Face 开启/关闭 Xet 改写。
@@ -319,12 +321,12 @@ sudo journalctl -u proxihub -f
 
 顶部与底部均提供保存按钮，所有更改保存后即时热生效：
 
-- **面板设置与代理域名统一接入限制（双独立卡片）**：配置控制台域名，以及全局默认接入方式（`security.access_mode`）。
+- **面板设置与代理域名统一接入限制（双独立卡片）**：配置控制台域名，以及全局默认接入方式（`security.access_mode`），所选接入方式必须与域名实际解析方式一致。
 - **Cloudflare Zero Trust 与 Turnstile**：热开关 Cloudflare Access 并配置 `Team Domain` 与 `AUD Tag`；可直接在面板配置 Turnstile `Site Key` 与 `Secret Key`（也支持 `PROXIHUB_TURNSTILE_SITE_KEY` / `PROXIHUB_TURNSTILE_SECRET_KEY` 环境变量启动覆盖）。
 - **连接数、请求频次与下载速率控制**：独立控制全局/单 IP 最大并发连接数、HTTP 每秒速率与 Burst、全局限速与单 IP 限速（`KB/s`）以及免限流 CIDR。
-- **代理流量 IP / CIDR 黑白名单**：默认未启用（`disabled`）且列表为空；启用后仅过滤代理域名请求来源 IP，不影响控制台访问。
+- **代理流量 IP / CIDR 黑白名单**：默认未启用（`disabled`）且列表为空；启用后在接入模式校验之前独立执行，仅过滤代理域名请求来源 IP，不影响控制台访问。
 - **仓库通配符黑白名单**：使用 `*` 通配符过滤镜像或 Git 仓库路径（如 `library/*`、`org/app`）。
-- **内网网段定义与可信前置代理**：内网 CIDR 默认不预置任何网段，以常见私网/局域网/VPN/Mesh 勾选框 + 自定义补充框形式按需启用；可信前置代理 CIDR 用于决定哪些上游网关（如本机 Nginx、Docker 网桥、`cloudflared`）可传递客户端真实 IP 头。
+- **内网网段定义与可信前置代理**：内网 CIDR 默认不预置任何网段，以常见私网/局域网/VPN/Mesh 分组勾选框 + 自定义补充框形式按需启用；它只负责将客户端归类为「内网」通道（供 `internal` 接入限制判定），不会放行或拦截请求，与 IP 黑白名单相互独立、各司其职。可信前置代理 CIDR 用于决定哪些上游网关（如本机 Nginx、Docker 网桥、`cloudflared`）可传递客户端真实 IP 头。
 - **设置导出与系统备份恢复**：支持导出面板**全部脱敏设置**（`YAML` / `JSON`，不含密码哈希与私钥）、下载**完整系统备份**（`YAML`，等价于 `config.yaml`，含管理员凭据、2FA/Passkey 与密钥），并支持从本地备份文件或粘贴内容一键校验恢复。
 
 ### 5. 账号管理页

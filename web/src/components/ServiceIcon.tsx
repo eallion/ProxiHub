@@ -13,6 +13,7 @@ type BrandKey =
   | "linuxserver"
   | "elastic"
   | "chainguard"
+  | "suse"
   | "bitbucket"
   | "codeberg"
   | "gitea"
@@ -41,13 +42,14 @@ const ICONIFY_SERVICE_META: Record<
   github: { className: "icon-[simple-icons--github] text-kumo-default", title: "GitHub" },
   nvidia: { className: "icon-[simple-icons--nvidia] text-[#76B900]", title: "NVIDIA NGC" },
   kubernetes: { className: "icon-[simple-icons--kubernetes] text-[#326CE5]", title: "Kubernetes" },
-  redhat: { className: "icon-[simple-icons--redhat] text-[#EE0000]", title: "Red Hat Quay" },
+  redhat: { className: "icon-[simple-icons--redhat] text-[#EE0000]", title: "Red Hat" },
   googlecloud: { className: "icon-[simple-icons--googlecloud] text-[#4285F4]", title: "Google Cloud" },
   ollama: { className: "icon-[simple-icons--ollama] text-kumo-default", title: "Ollama" },
   gitlab: { className: "icon-[simple-icons--gitlab] text-[#FC6D26]", title: "GitLab" },
   linuxserver: { className: "icon-[simple-icons--linuxserver] text-[#D72638]", title: "LinuxServer.io" },
   elastic: { className: "icon-[simple-icons--elastic] text-[#005571] dark:text-[#24A8D8]", title: "Elastic" },
   chainguard: { className: "icon-[simple-icons--chainguard] text-[#3443F4]", title: "Chainguard" },
+  suse: { className: "icon-[simple-icons--suse] text-[#30BA78]", title: "SUSE" },
   bitbucket: { className: "icon-[simple-icons--bitbucket] text-[#0052CC]", title: "Bitbucket" },
   codeberg: { className: "icon-[simple-icons--codeberg] text-[#2185D0]", title: "Codeberg" },
   gitea: { className: "icon-[simple-icons--gitea] text-[#609926]", title: "Gitea" },
@@ -98,6 +100,8 @@ function resolveBrandKey(id?: string, upstream?: string, kind?: DomainKind): Bra
   if (up.includes("lscr.io") || cleanId === "lscr") return "linuxserver";
   if (up.includes("elastic.co") || cleanId === "elastic") return "elastic";
   if (up.includes("cgr.dev") || cleanId === "cgr") return "chainguard";
+  if (up.includes("redhat.com") || cleanId === "redhat") return "redhat";
+  if (up.includes("suse.com") || cleanId === "suse") return "suse";
   if (up.includes("huggingface.co") || kind === "huggingface" || cleanId === "huggingface") return "huggingface";
 
   if (kind === "github") return "fallback_git";
