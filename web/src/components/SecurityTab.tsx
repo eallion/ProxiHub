@@ -57,6 +57,33 @@ const INTERNAL_PRESET_SET = new Set(
   INTERNAL_CIDR_GROUPS.flatMap((group) => group.items.map((item) => item.cidr)),
 );
 
+function normalizeCidrInput(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+function isValidCidr(raw: string): boolean {
+  const value = normalizeCidrInput(raw);
+  const slash = value.indexOf("/");
+  if (slash <= 0 || slash !== value.lastIndexOf("/")) return false;
+  const addr = value.slice(0, slash);
+  const prefixText = value.slice(slash + 1);
+  if (!/^\d{1,3}$/.test(prefixText)) return false;
+  const prefix = Number(prefixText);
+  if (addr.includes(":")) {
+    if (prefix > 128 || !/^[0-9a-f:.]+$/.test(addr)) return false;
+    try {
+      new URL(`http://[${addr}]`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (prefix > 32) return false;
+  const octets = addr.split(".");
+  if (octets.length !== 4) return false;
+  return octets.every((part) => /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255);
+}
+
 function listToLines(items: string[] | undefined): string {
   return (items ?? []).join("\n");
 }
@@ -115,7 +142,9 @@ export function SecurityTab({ config, onSaved }: SecurityTabProps) {
 
   // Internal CIDRs (checkbox presets + optional custom CIDRs, empty by default)
   const [selectedPresetCidrs, setSelectedPresetCidrs] = useState<string[]>([]);
-  const [customInternalCidrs, setCustomInternalCidrs] = useState("");
+  const [customInternalCidrs, setCustomInternalCidrs] = useState<string[]>([]);
+  const [newCustomCidr, setNewCustomCidr] = useState("");
+  const [cidrInputError, setCidrInputError] = useState("");
 
   // Trusted proxies & upstream
   const [trustedProxies, setTrustedProxies] = useState("");
@@ -171,7 +200,9 @@ export function SecurityTab({ config, onSaved }: SecurityTabProps) {
 
     const loadedInternal = config.server.internal_cidrs ?? [];
     setSelectedPresetCidrs(loadedInternal.filter((c) => INTERNAL_PRESET_SET.has(c)));
-    setCustomInternalCidrs(listToLines(loadedInternal.filter((c) => !INTERNAL_PRESET_SET.has(c))));
+    setCustomInternalCidrs(Array.from(new Set(loadedInternal.filter((c) => !INTERNAL_PRESET_SET.has(c)))));
+    setNewCustomCidr("");
+    setCidrInputError("");
 
     setTrustedProxies(listToLines(config.server.trusted_proxies));
 
@@ -196,6 +227,35 @@ export function SecurityTab({ config, onSaved }: SecurityTabProps) {
       }
       return prev.filter((c) => c !== cidr);
     });
+  }
+
+  function handleAddCustomCidr() {
+    const value = normalizeCidrInput(newCustomCidr);
+    if (!value) {
+      setCidrInputError("请输入 CIDR 网段，例如 10.20.0.0/16");
+      return;
+    }
+    if (!isValidCidr(value)) {
+      setCidrInputError("CIDR 格式无效，请填写如 10.20.0.0/16 或 fd00:1234::/48");
+      return;
+    }
+    if (INTERNAL_PRESET_SET.has(value)) {
+      setSelectedPresetCidrs((prev) => (prev.includes(value) ? prev : [...prev, value]));
+      setNewCustomCidr("");
+      setCidrInputError("");
+      return;
+    }
+    if (customInternalCidrs.includes(value)) {
+      setCidrInputError("该自定义网段已存在");
+      return;
+    }
+    setCustomInternalCidrs((prev) => [...prev, value]);
+    setNewCustomCidr("");
+    setCidrInputError("");
+  }
+
+  function removeCustomCidr(cidr: string) {
+    setCustomInternalCidrs((prev) => prev.filter((c) => c !== cidr));
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -230,7 +290,7 @@ export function SecurityTab({ config, onSaved }: SecurityTabProps) {
       setError("下载速率限制（KB/s）必须为大于等于 0 的整数");
       return;
     }
-    const mergedInternalCidrs = Array.from(new Set([...selectedPresetCidrs, ...linesToList(customInternalCidrs)]));
+    const mergedInternalCidrs = Array.from(new Set([...selectedPresetCidrs, ...customInternalCidrs]));
 
     setSaving(true);
     setError("");
@@ -476,14 +536,14 @@ export function SecurityTab({ config, onSaved }: SecurityTabProps) {
             <div>
               <div className="text-xs font-medium">内网网段 CIDR（传统局域网 / VPN / 虚拟组网 / Mesh 组网）</div>
               <p className="mt-1 text-xs text-kumo-subtle">
-                按需勾选内置网段，仅勾选项与下方自定义项会写入 internal_cidrs。
+                按需勾选内置网段，或通过下方按钮添加自定义网段；列表中的已选网段与自定义网段会写入 internal_cidrs。
               </p>
             </div>
-            <div className="max-h-96 space-y-4 overflow-y-auto rounded-md border border-kumo-line bg-kumo-elevated/50 p-3">
+            <div className="space-y-4 rounded-md border border-kumo-line bg-kumo-elevated/50 p-3">
               {INTERNAL_CIDR_GROUPS.map((group) => (
                 <div key={group.title} className="space-y-1.5">
                   <div className="text-xs font-medium text-kumo-subtle">{group.title}</div>
-                  <div className="grid gap-1.5 sm:grid-cols-2">
+                  <div className="space-y-1.5">
                     {group.items.map((item) => {
                       const checked = selectedPresetCidrs.includes(item.cidr);
                       return (
@@ -511,20 +571,59 @@ export function SecurityTab({ config, onSaved }: SecurityTabProps) {
                   </div>
                 </div>
               ))}
+
+              {customInternalCidrs.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-xs font-medium text-kumo-subtle">自定义网段</div>
+                  <div className="space-y-1.5">
+                    {customInternalCidrs.map((cidr) => (
+                      <div
+                        key={cidr}
+                        className="flex items-center justify-between gap-2 rounded-md border border-kumo-line bg-kumo-base px-2.5 py-2 text-xs"
+                      >
+                        <span className="min-w-0 break-all font-mono font-medium">{cidr}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeCustomCidr(cidr)}
+                          className="shrink-0 rounded px-1.5 py-0.5 text-[11px] text-kumo-subtle hover:bg-kumo-elevated hover:text-kumo-default cursor-pointer"
+                          aria-label={`删除自定义网段 ${cidr}`}
+                        >
+                          移除
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-            <div>
-              <label htmlFor="custom-internal-cidrs" className="block text-xs font-medium mb-1">
-                自定义补充内网 CIDR（每行一个，默认留空）
-              </label>
-              <textarea
-                id="custom-internal-cidrs"
-                rows={2}
-                value={customInternalCidrs}
-                onChange={(e) => setCustomInternalCidrs(e.target.value)}
-                className="w-full rounded-md border border-kumo-line bg-kumo-elevated p-2.5 font-mono text-xs"
-                placeholder="默认留空；如需补充自定义私有网段可每行填写一个 CIDR"
-                spellCheck={false}
-              />
+
+            <div className="space-y-1.5">
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <Input
+                    label="自定义补充内网 CIDR"
+                    value={newCustomCidr}
+                    onChange={(e) => {
+                      setNewCustomCidr(e.target.value);
+                      if (cidrInputError) setCidrInputError("");
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCustomCidr();
+                      }
+                    }}
+                    placeholder="例如 10.20.0.0/16 或 fd00:1234::/48"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                  />
+                </div>
+                <Button type="button" variant="secondary" onClick={handleAddCustomCidr} className="h-9 shrink-0">
+                  添加
+                </Button>
+              </div>
+              {cidrInputError && <div className="text-xs text-red-600 dark:text-red-400">{cidrInputError}</div>}
             </div>
           </div>
 
