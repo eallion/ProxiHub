@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Badge, Button, Dialog, Input, Surface, Table } from "@cloudflare/kumo";
+import { Badge, Button, Dialog, Input, Surface, Switch, Table } from "@cloudflare/kumo";
 import { Key, PencilSimple, Plus, QrCode, ShieldCheck, Trash } from "@phosphor-icons/react";
 import { startRegistration } from "@simplewebauthn/browser";
 import { QRCodeSVG } from "qrcode.react";
@@ -10,6 +10,7 @@ import { api, type OverviewResponse, type PanelUser, type PasskeyRecord, type Pr
 interface AccountTabProps {
   overview: OverviewResponse;
   config: ProxyConfig | null;
+  turnstileActive: boolean;
   onChanged: () => Promise<void>;
 }
 
@@ -19,9 +20,19 @@ function formatDateTime(iso: string): string {
   return new Date(ts).toLocaleString();
 }
 
-export function AccountTab({ overview, config, onChanged }: AccountTabProps) {
+export function AccountTab({ overview, config, turnstileActive, onChanged }: AccountTabProps) {
   const [error, setError] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
+
+  // Cloudflare Zero Trust Access & Turnstile configuration
+  const [cfEnabled, setCfEnabled] = useState(false);
+  const [cfTeamDomain, setCfTeamDomain] = useState("");
+  const [cfAUD, setCfAUD] = useState("");
+  const [turnstileEnabled, setTurnstileEnabled] = useState(false);
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState("");
+  const [turnstileSecretKey, setTurnstileSecretKey] = useState("");
+  const [hasExistingTurnstileSecret, setHasExistingTurnstileSecret] = useState(false);
+  const [savingCloudflare, setSavingCloudflare] = useState(false);
 
   // Current user profile (username)
   const [selfUsername, setSelfUsername] = useState(overview.username);
@@ -61,6 +72,19 @@ export function AccountTab({ overview, config, onChanged }: AccountTabProps) {
   useEffect(() => {
     setSelfUsername(overview.username);
   }, [overview.username]);
+
+  useEffect(() => {
+    if (!config) return;
+    setCfEnabled(config.panel.cf_access.enabled);
+    setCfTeamDomain(config.panel.cf_access.team_domain ?? "");
+    setCfAUD(config.panel.cf_access.aud ?? "");
+    const turnstile = config.panel.turnstile;
+    const existingTurnstileSecret = Boolean(turnstile?.secret_key);
+    setHasExistingTurnstileSecret(existingTurnstileSecret);
+    setTurnstileEnabled(Boolean(turnstile?.site_key && existingTurnstileSecret));
+    setTurnstileSiteKey(turnstile?.site_key ?? "");
+    setTurnstileSecretKey("");
+  }, [config]);
 
   if (!config) {
     return (
@@ -240,6 +264,59 @@ export function AccountTab({ overview, config, onChanged }: AccountTabProps) {
       await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "绑定 Cloudflare Access 失败");
+    }
+  }
+
+  async function handleSaveCloudflare(e: FormEvent) {
+    e.preventDefault();
+    if (!config) return;
+    if (cfEnabled) {
+      if (!cfTeamDomain.trim()) {
+        setError("启用 Cloudflare Access 时必须填写 Team Domain");
+        return;
+      }
+      if (!cfAUD.trim()) {
+        setError("启用 Cloudflare Access 时必须填写 Application Audience (AUD) Tag");
+        return;
+      }
+    }
+    if (turnstileEnabled) {
+      if (!turnstileSiteKey.trim()) {
+        setError("启用 Turnstile 时必须填写 Site Key");
+        return;
+      }
+      if (!turnstileSecretKey.trim() && !hasExistingTurnstileSecret) {
+        setError("启用 Turnstile 时必须填写 Secret Key");
+        return;
+      }
+    }
+
+    setSavingCloudflare(true);
+    setError("");
+    setStatusMsg("");
+    try {
+      const next: ProxyConfig = {
+        ...config,
+        panel: {
+          ...config.panel,
+          turnstile: {
+            site_key: turnstileEnabled ? turnstileSiteKey.trim() : "",
+            secret_key: turnstileEnabled ? turnstileSecretKey.trim() : "",
+          },
+          cf_access: {
+            enabled: cfEnabled,
+            team_domain: cfTeamDomain.trim(),
+            aud: cfAUD.trim(),
+          },
+        },
+      };
+      await api.putConfig({ config: next, clear_turnstile: !turnstileEnabled });
+      setStatusMsg("Cloudflare Zero Trust 与 Turnstile 配置已保存并立即热生效");
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "保存 Cloudflare 配置失败");
+    } finally {
+      setSavingCloudflare(false);
     }
   }
 
@@ -526,6 +603,85 @@ export function AccountTab({ overview, config, onChanged }: AccountTabProps) {
           )}
         </Surface>
       </div>
+
+      {/* Cloudflare Zero Trust & Turnstile */}
+      <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-5 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">Cloudflare Zero Trust 与 Turnstile</h2>
+            <p className="text-xs text-kumo-subtle">
+              可在此直接配置并热保存；环境变量 <code className="font-mono">PROXIHUB_TURNSTILE_SITE_KEY</code> /{" "}
+              <code className="font-mono">PROXIHUB_TURNSTILE_SECRET_KEY</code> 仍可用于启动覆盖。
+            </p>
+          </div>
+          <Badge variant={turnstileActive ? "primary" : "outline"}>
+            Turnstile: {turnstileActive ? "已启用" : "未启用"}
+          </Badge>
+        </div>
+
+        <form onSubmit={handleSaveCloudflare} className="space-y-5">
+          <div className="space-y-4">
+            <Switch label="启用 Cloudflare Access 认证联动" checked={cfEnabled} onCheckedChange={setCfEnabled} />
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Cloudflare Access Team Domain（启用时必填）"
+                value={cfTeamDomain}
+                onChange={(e) => setCfTeamDomain(e.target.value)}
+                placeholder="myteam.cloudflareaccess.com"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+              />
+              <Input
+                label="Application Audience (AUD) Tag（启用时必填）"
+                value={cfAUD}
+                onChange={(e) => setCfAUD(e.target.value)}
+                placeholder="64 位 hex AUD 标识"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-4 border-t border-kumo-line pt-4">
+            <Switch
+              label="启用 Cloudflare Turnstile 登录人机验证"
+              checked={turnstileEnabled}
+              onCheckedChange={setTurnstileEnabled}
+            />
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Turnstile Site Key"
+                value={turnstileSiteKey}
+                onChange={(e) => setTurnstileSiteKey(e.target.value)}
+                placeholder="例如 0x4AAAAAAA..."
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                disabled={!turnstileEnabled}
+              />
+              <Input
+                label="Turnstile Secret Key"
+                type="password"
+                value={turnstileSecretKey}
+                onChange={(e) => setTurnstileSecretKey(e.target.value)}
+                placeholder={hasExistingTurnstileSecret ? "********（留空保持不变）" : "填写 Turnstile Secret Key"}
+                autoComplete="new-password"
+                disabled={!turnstileEnabled}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <Button type="submit" variant="primary" disabled={savingCloudflare}>
+              {savingCloudflare ? "保存中..." : "保存 Cloudflare 配置"}
+            </Button>
+          </div>
+        </form>
+      </Surface>
 
       {/* Users Management Table */}
       <Surface className="rounded-lg border border-kumo-line bg-kumo-base">

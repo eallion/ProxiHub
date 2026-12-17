@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Tabs } from "@cloudflare/kumo";
-import { ArrowsClockwise, ShieldCheck } from "@phosphor-icons/react";
+import { Badge, Button, DropdownMenu, Tabs } from "@cloudflare/kumo";
+import {
+  ArrowsClockwise,
+  CaretDown,
+  Gear,
+  GitBranch,
+  GithubLogo,
+  Globe,
+  House,
+  SignOut,
+  User,
+} from "@phosphor-icons/react";
 import { AccountTab } from "./components/AccountTab";
 import { DomainsTab } from "./components/DomainsTab";
 import { ErrorBanner } from "./components/ErrorBanner";
@@ -169,17 +179,76 @@ export function App() {
 
           <div className="flex items-center gap-2">
             {authenticated && overview && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-8 gap-1.5 font-mono text-xs"
-                onClick={() => setActiveTab("account")}
-                aria-label="进入账号管理"
-              >
-                <ShieldCheck size={14} aria-hidden="true" />
-                <span>{overview.username}</span>
-              </Button>
+              <DropdownMenu>
+                <DropdownMenu.Trigger>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="h-8 gap-1.5 font-mono text-xs"
+                    aria-label={`${overview.username} 菜单`}
+                  >
+                    <User size={14} aria-hidden="true" />
+                    <span>{overview.username}</span>
+                    <CaretDown size={12} aria-hidden="true" />
+                  </Button>
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Content align="end" sideOffset={6} className="min-w-52">
+                  <DropdownMenu.Label>账户与导航</DropdownMenu.Label>
+                  <DropdownMenu.Item
+                    icon={<House size={14} aria-hidden="true" />}
+                    selected={activeTab === "overview"}
+                    onClick={() => setActiveTab("overview")}
+                  >
+                    镜像与概览
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    icon={<GitBranch size={14} aria-hidden="true" />}
+                    selected={activeTab === "git"}
+                    onClick={() => setActiveTab("git")}
+                  >
+                    Git 加速
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    icon={<Globe size={14} aria-hidden="true" />}
+                    selected={activeTab === "domains"}
+                    onClick={() => setActiveTab("domains")}
+                  >
+                    域名绑定
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    icon={<Gear size={14} aria-hidden="true" />}
+                    selected={activeTab === "security"}
+                    onClick={() => setActiveTab("security")}
+                  >
+                    项目与安全设置
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    icon={<User size={14} aria-hidden="true" />}
+                    selected={activeTab === "account"}
+                    onClick={() => setActiveTab("account")}
+                  >
+                    账号管理
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Separator />
+                  <DropdownMenu.LinkItem
+                    href="https://github.com/eallion/ProxiHub"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    icon={<GithubLogo size={14} aria-hidden="true" />}
+                  >
+                    GitHub 仓库
+                  </DropdownMenu.LinkItem>
+                  <DropdownMenu.Separator />
+                  <DropdownMenu.Item
+                    variant="danger"
+                    icon={<SignOut size={14} aria-hidden="true" />}
+                    onClick={() => void handleLogout()}
+                  >
+                    退出登录
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu>
             )}
             {!authenticated && (
               <Button
@@ -203,17 +272,6 @@ export function App() {
               <ArrowsClockwise size={14} aria-hidden="true" />
               <span className="hidden sm:inline">刷新</span>
             </Button>
-            {authenticated && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-8 gap-1.5"
-                onClick={() => void handleLogout()}
-              >
-                退出登录
-              </Button>
-            )}
             <a
               href="https://github.com/eallion/ProxiHub"
               target="_blank"
@@ -263,7 +321,6 @@ export function App() {
             {authenticated && activeTab === "security" && (
               <SecurityTab
                 config={config}
-                turnstileActive={turnstileActive}
                 onSaved={loadData}
               />
             )}
@@ -271,6 +328,7 @@ export function App() {
               <AccountTab
                 overview={overview}
                 config={config}
+                turnstileActive={turnstileActive}
                 onChanged={loadData}
               />
             )}

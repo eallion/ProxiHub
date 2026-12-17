@@ -7,7 +7,6 @@ import { copyPlainText, triggerTextDownload } from "../lib/download";
 
 interface SecurityTabProps {
   config: ProxyConfig | null;
-  turnstileActive: boolean;
   onSaved: () => Promise<void>;
 }
 
@@ -83,19 +82,10 @@ const VALID_GLOBAL_ACCESS: ReadonlySet<string> = new Set([
   "internal",
 ]);
 
-export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabProps) {
+export function SecurityTab({ config, onSaved }: SecurityTabProps) {
   // Panel & global ingress policy (split into two separate sections)
   const [panelDomain, setPanelDomain] = useState("");
   const [globalAccessMode, setGlobalAccessMode] = useState<GlobalAccessMode>("any");
-
-  // Cloudflare Access & Turnstile configuration
-  const [cfEnabled, setCfEnabled] = useState(false);
-  const [cfTeamDomain, setCfTeamDomain] = useState("");
-  const [cfAUD, setCfAUD] = useState("");
-  const [turnstileEnabled, setTurnstileEnabled] = useState(false);
-  const [turnstileSiteKey, setTurnstileSiteKey] = useState("");
-  const [turnstileSecretKey, setTurnstileSecretKey] = useState("");
-  const [hasExistingTurnstileSecret, setHasExistingTurnstileSecret] = useState(false);
 
   // HTTP request rate limit
   const [rateEnabled, setRateEnabled] = useState(true);
@@ -157,16 +147,6 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
     if (!config) return;
     setPanelDomain(config.panel.domain);
     setGlobalAccessMode(config.security.access_mode || "any");
-
-    setCfEnabled(config.panel.cf_access.enabled);
-    setCfTeamDomain(config.panel.cf_access.team_domain ?? "");
-    setCfAUD(config.panel.cf_access.aud ?? "");
-    const turnstile = config.panel.turnstile;
-    const existingTurnstileSecret = Boolean(turnstile?.secret_key);
-    setHasExistingTurnstileSecret(existingTurnstileSecret);
-    setTurnstileEnabled(Boolean(turnstile?.site_key && existingTurnstileSecret));
-    setTurnstileSiteKey(turnstile?.site_key ?? "");
-    setTurnstileSecretKey("");
 
     setRateEnabled(config.security.rate_limit.enabled);
     setRps(String(config.security.rate_limit.requests_per_second));
@@ -250,17 +230,6 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
       setError("下载速率限制（KB/s）必须为大于等于 0 的整数");
       return;
     }
-    if (turnstileEnabled) {
-      if (!turnstileSiteKey.trim()) {
-        setError("启用 Turnstile 时必须填写 Site Key");
-        return;
-      }
-      if (!turnstileSecretKey.trim() && !hasExistingTurnstileSecret) {
-        setError("启用 Turnstile 时必须填写 Secret Key");
-        return;
-      }
-    }
-
     const mergedInternalCidrs = Array.from(new Set([...selectedPresetCidrs, ...linesToList(customInternalCidrs)]));
 
     setSaving(true);
@@ -277,15 +246,6 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
         panel: {
           ...config.panel,
           domain: cleanPanelDomain,
-          turnstile: {
-            site_key: turnstileEnabled ? turnstileSiteKey.trim() : "",
-            secret_key: turnstileEnabled ? turnstileSecretKey.trim() : "",
-          },
-          cf_access: {
-            enabled: cfEnabled,
-            team_domain: cfTeamDomain.trim(),
-            aud: cfAUD.trim(),
-          },
         },
         upstream: {
           ...config.upstream,
@@ -327,7 +287,7 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
         },
       };
 
-      await api.putConfig({ config: next, clear_turnstile: !turnstileEnabled });
+      await api.putConfig({ config: next });
       setStatusMsg("项目配置与安全策略已保存并立即热生效");
       await onSaved();
     } catch (err) {
@@ -817,78 +777,7 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
         </div>
       </Surface>
 
-      {/* 8. Cloudflare Access & Turnstile Project Settings */}
-      <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-5 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-semibold">Cloudflare Zero Trust 与 Turnstile</h3>
-            <p className="text-xs text-kumo-subtle">
-              可在此直接配置并热保存；环境变量 <code className="font-mono">PROXIHUB_TURNSTILE_SITE_KEY</code> /{" "}
-              <code className="font-mono">PROXIHUB_TURNSTILE_SECRET_KEY</code> 仍可用于启动覆盖。
-            </p>
-          </div>
-          <Badge variant={turnstileActive ? "primary" : "outline"}>
-            Turnstile: {turnstileActive ? "已启用" : "未启用"}
-          </Badge>
-        </div>
-
-        <div className="space-y-4">
-          <Switch label="启用 Cloudflare Access 认证联动" checked={cfEnabled} onCheckedChange={setCfEnabled} />
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Cloudflare Access Team Domain（启用时必填）"
-              value={cfTeamDomain}
-              onChange={(e) => setCfTeamDomain(e.target.value)}
-              placeholder="myteam.cloudflareaccess.com"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-            />
-            <Input
-              label="Application Audience (AUD) Tag（启用时必填）"
-              value={cfAUD}
-              onChange={(e) => setCfAUD(e.target.value)}
-              placeholder="64 位 hex AUD 标识"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-            />
-          </div>
-        </div>
-
-        <div className="space-y-4 border-t border-kumo-line pt-4">
-          <Switch
-            label="启用 Cloudflare Turnstile 登录人机验证"
-            checked={turnstileEnabled}
-            onCheckedChange={setTurnstileEnabled}
-          />
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Turnstile Site Key"
-              value={turnstileSiteKey}
-              onChange={(e) => setTurnstileSiteKey(e.target.value)}
-              placeholder="例如 0x4AAAAAAA..."
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              disabled={!turnstileEnabled}
-            />
-            <Input
-              label="Turnstile Secret Key"
-              type="password"
-              value={turnstileSecretKey}
-              onChange={(e) => setTurnstileSecretKey(e.target.value)}
-              placeholder={hasExistingTurnstileSecret ? "********（留空保持不变）" : "填写 Turnstile Secret Key"}
-              autoComplete="new-password"
-              disabled={!turnstileEnabled}
-            />
-          </div>
-        </div>
-      </Surface>
-
-      {/* 9. Settings Export, Full System Backup & Restore */}
+      {/* 8. Settings Export, Full System Backup & Restore */}
       <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-5 space-y-4">
         <div>
           <h3 className="text-base font-semibold">设置导出与系统备份恢复</h3>

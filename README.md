@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="web/public/logo.svg" alt="ProxiHub Logo" width="88" height="88" />
+</p>
+
 # ProxiHub
 
 **自建 Docker/Git 代理网关，支持 Tailscale、EasyTier 等虚拟组网，安全隔离公网访问。**
@@ -322,7 +326,6 @@ sudo journalctl -u proxihub -f
 顶部与底部均提供保存按钮，所有更改保存后即时热生效：
 
 - **面板设置与代理域名统一接入限制（双独立卡片）**：配置控制台域名，以及全局默认接入方式（`security.access_mode`），所选接入方式必须与域名实际解析方式一致。
-- **Cloudflare Zero Trust 与 Turnstile**：热开关 Cloudflare Access 并配置 `Team Domain` 与 `AUD Tag`；可直接在面板配置 Turnstile `Site Key` 与 `Secret Key`（也支持 `PROXIHUB_TURNSTILE_SITE_KEY` / `PROXIHUB_TURNSTILE_SECRET_KEY` 环境变量启动覆盖）。
 - **连接数、请求频次与下载速率控制**：独立控制全局/单 IP 最大并发连接数、HTTP 每秒速率与 Burst、全局限速与单 IP 限速（`KB/s`）以及免限流 CIDR。
 - **代理流量 IP / CIDR 黑白名单**：默认未启用（`disabled`）且列表为空；启用后在接入模式校验之前独立执行，仅过滤代理域名请求来源 IP，不影响控制台访问。
 - **仓库通配符黑白名单**：使用 `*` 通配符过滤镜像或 Git 仓库路径（如 `library/*`、`org/app`）。
@@ -334,6 +337,7 @@ sudo journalctl -u proxihub -f
 - 修改当前账户用户名（即时刷新当前会话 Cookie，无需重新登录）与登录密码。
 - **两步验证（2FA）**：点击「配置 2FA 二维码」即可扫描或导出密钥并输入 6 位验证码启用；停用需验证当前密码与实时动态码。
 - **Passkey 通行密钥**：添加任意多个命名通行密钥（建议按设备或载体命名），支持列表管理与删除。
+- **Cloudflare Zero Trust 与 Turnstile**：热开关 Cloudflare Access 并配置 `Team Domain` 与 `AUD Tag`；可直接在面板配置 Turnstile `Site Key` 与 `Secret Key`（也支持 `PROXIHUB_TURNSTILE_SITE_KEY` / `PROXIHUB_TURNSTILE_SECRET_KEY` 环境变量启动覆盖）。
 - **用户与邮箱绑定管理**：新增、编辑、删除管理员账号，或一键将当前请求的 Cloudflare Access 邮箱绑定到指定用户。
 
 ---
