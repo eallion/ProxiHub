@@ -1,5 +1,5 @@
 # Cloudflare Tunnel Ingress 配置模板 (~/.cloudflared/config.yml)
-# 适用接入模式：Cloudflare Tunnel (cf_tunnel)
+# 适用接入模式：公网代理 (cdn) - Cloudflare Tunnel
 #
 # 说明：
 #   - Cloudflare 共有两种接入方式：

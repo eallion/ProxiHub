@@ -29,11 +29,9 @@ type AccessMode string
 const (
 	AccessInherit  AccessMode = "inherit"
 	AccessAny      AccessMode = "any"
-	AccessPublic   AccessMode = "public"
-	AccessInternal AccessMode = "internal"
 	AccessDirect   AccessMode = "direct"
-	AccessCFDNS    AccessMode = "cf_dns"
-	AccessCFTunnel AccessMode = "cf_tunnel"
+	AccessCDN      AccessMode = "cdn"
+	AccessInternal AccessMode = "internal"
 )
 
 // ACLMode defines allowlist / blocklist evaluation mode.
@@ -1064,7 +1062,7 @@ func parsePrefixes(values []string) ([]netip.Prefix, error) {
 
 func isValidGlobalAccessMode(m AccessMode) bool {
 	switch m {
-	case AccessAny, AccessPublic, AccessInternal, AccessDirect, AccessCFDNS, AccessCFTunnel:
+	case AccessAny, AccessDirect, AccessCDN, AccessInternal:
 		return true
 	default:
 		return false
@@ -1073,7 +1071,7 @@ func isValidGlobalAccessMode(m AccessMode) bool {
 
 func isValidDomainAccessMode(m AccessMode) bool {
 	switch m {
-	case AccessInherit, AccessAny, AccessPublic, AccessInternal, AccessDirect, AccessCFDNS, AccessCFTunnel:
+	case AccessInherit, AccessAny, AccessDirect, AccessCDN, AccessInternal:
 		return true
 	default:
 		return false

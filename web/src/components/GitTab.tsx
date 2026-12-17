@@ -341,18 +341,26 @@ export function GitTab({ overview }: GitTabProps) {
         ) : (
           <>
             <div className="space-y-4">
-              {gitDomains.length > 1 && (
-                <div className="max-w-md">
-                  <IconSelect
-                    label="选择当前使用的 Git 代理域名"
-                    value={selectedDomain.id}
-                    options={gitPlatformOptions}
-                    onValueChange={(val) => {
-                      if (val) setSelectedId(val);
-                    }}
-                  />
-                </div>
-              )}
+              <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                <IconSelect
+                  label="选择当前使用的 Git 代理域名"
+                  value={selectedDomain.id}
+                  options={gitPlatformOptions}
+                  onValueChange={(val) => {
+                    if (val) setSelectedId(val);
+                  }}
+                />
+
+                <Input
+                  label="目标地址或仓库路径"
+                  value={rawInput}
+                  onChange={(e) => setRawInput(e.target.value)}
+                  placeholder="eallion/ProxiHub 或 https://github.com/owner/repo/releases"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                />
+              </div>
 
               <div className="flex flex-wrap items-center gap-2 text-xs text-kumo-subtle">
                 <span>当前代理域名</span>
@@ -366,16 +374,6 @@ export function GitTab({ overview }: GitTabProps) {
                   <span>{selectedDomain.domain}</span>
                 </Badge>
               </div>
-
-              <Input
-                label="目标地址或仓库路径"
-                value={rawInput}
-                onChange={(e) => setRawInput(e.target.value)}
-                placeholder="eallion/ProxiHub 或 https://github.com/owner/repo/releases"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-              />
 
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-kumo-subtle">示例填入：</span>

@@ -30,7 +30,7 @@ func compiledTestConfig(t *testing.T, mutate func(*config.Config)) *config.Compi
 	return snap
 }
 
-func TestExtractClientInfoAndCloudflareModes(t *testing.T) {
+func TestExtractClientInfoChannels(t *testing.T) {
 	snap := compiledTestConfig(t, nil)
 
 	// Untrusted public peer attempting to spoof CF-Connecting-IP and X-Forwarded-For to internal IP.
@@ -60,8 +60,8 @@ func TestExtractClientInfoAndCloudflareModes(t *testing.T) {
 	reqTunnel.Header.Set("CF-Ray", "8abc123456-SJC")
 
 	infoTunnel := ExtractClientInfo(reqTunnel, snap)
-	if infoTunnel.IP.String() != "198.51.100.42" || infoTunnel.Channel != config.AccessCFTunnel {
-		t.Fatalf("expected cf_tunnel IP 198.51.100.42, got %+v", infoTunnel)
+	if infoTunnel.IP.String() != "198.51.100.42" || infoTunnel.Channel != config.AccessCDN {
+		t.Fatalf("expected CDN channel IP 198.51.100.42, got %+v", infoTunnel)
 	}
 
 	// Cloudflare DNS proxy -> Nginx ($remote_addr = CF Edge IP -> X-Real-IP) -> proxihub.
@@ -72,8 +72,8 @@ func TestExtractClientInfoAndCloudflareModes(t *testing.T) {
 	reqCFDNS.Header.Set("X-Real-IP", "104.16.12.5")
 
 	infoCFDNS := ExtractClientInfo(reqCFDNS, snap)
-	if infoCFDNS.IP.String() != "198.51.100.42" || infoCFDNS.Channel != config.AccessCFDNS {
-		t.Fatalf("expected cf_dns IP 198.51.100.42, got %+v", infoCFDNS)
+	if infoCFDNS.IP.String() != "198.51.100.42" || infoCFDNS.Channel != config.AccessCDN {
+		t.Fatalf("expected CDN channel IP 198.51.100.42, got %+v", infoCFDNS)
 	}
 
 	// Private network client via local Nginx Docker bridge proxy_protocol -> X-Real-IP.
@@ -89,7 +89,7 @@ func TestExtractClientInfoAndCloudflareModes(t *testing.T) {
 
 func TestIPRepoACLAndGlobalAccessModes(t *testing.T) {
 	snap := compiledTestConfig(t, func(cfg *config.Config) {
-		cfg.Security.AccessMode = config.AccessPublic
+		cfg.Security.AccessMode = config.AccessCDN
 		cfg.Security.IPACL.Mode = config.ACLAllowlist
 		cfg.Security.IPACL.AllowCIDRs = []string{"100.64.0.0/10", "203.0.113.0/24", "198.51.100.0/24"}
 		cfg.Security.RepoACL.Mode = config.ACLAllowlist
@@ -109,25 +109,34 @@ func TestIPRepoACLAndGlobalAccessModes(t *testing.T) {
 	reqTunnel.Header.Set("CF-Connecting-IP", "198.51.100.42")
 	infoTunnel := ExtractClientInfo(reqTunnel, snap)
 
-	// Inherit global AccessPublic: public direct & cf_tunnel pass, internal fails.
+	// Inherit global AccessCDN: CDN ingress passes, direct public and internal fail.
 	inheritBinding := config.DomainBinding{AccessMode: config.AccessInherit}
-	if ok, _ := CheckAccessMode(infoPublicDirect, snap, inheritBinding); !ok {
-		t.Fatal("expected public IP to pass global AccessPublic")
-	}
 	if ok, _ := CheckAccessMode(infoTunnel, snap, inheritBinding); !ok {
-		t.Fatal("expected cf_tunnel with public IP to pass global AccessPublic")
+		t.Fatal("expected CDN ingress to pass global AccessCDN")
+	}
+	if ok, _ := CheckAccessMode(infoPublicDirect, snap, inheritBinding); ok {
+		t.Fatal("expected direct public IP to be blocked by global AccessCDN")
 	}
 	if ok, _ := CheckAccessMode(infoInternal, snap, inheritBinding); ok {
-		t.Fatal("expected internal IP to be blocked by global AccessPublic")
+		t.Fatal("expected internal IP to be blocked by global AccessCDN")
 	}
 
-	// Domain override to AccessInternal overrides global AccessPublic.
+	// Domain override to AccessInternal overrides global AccessCDN.
 	internalOverride := config.DomainBinding{AccessMode: config.AccessInternal}
 	if ok, _ := CheckAccessMode(infoInternal, snap, internalOverride); !ok {
 		t.Fatal("expected internal IP to pass per-domain AccessInternal override")
 	}
 	if ok, _ := CheckAccessMode(infoPublicDirect, snap, internalOverride); ok {
 		t.Fatal("expected public IP to fail per-domain AccessInternal override")
+	}
+
+	// Domain override to AccessDirect accepts only direct A-record ingress.
+	directOverride := config.DomainBinding{AccessMode: config.AccessDirect}
+	if ok, _ := CheckAccessMode(infoPublicDirect, snap, directOverride); !ok {
+		t.Fatal("expected direct public IP to pass per-domain AccessDirect override")
+	}
+	if ok, _ := CheckAccessMode(infoTunnel, snap, directOverride); ok {
+		t.Fatal("expected CDN ingress to fail per-domain AccessDirect override")
 	}
 
 	if ok, _ := CheckRepoACL("library/nginx", snap); !ok {

@@ -480,6 +480,7 @@ func (a *APIHandler) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 type configUpdatePayload struct {
 	Config            config.Config `json:"config"`
 	ClearDockerHubPwd bool          `json:"clear_docker_hub_pwd,omitempty"`
+	ClearTurnstile    bool          `json:"clear_turnstile,omitempty"`
 }
 
 func (a *APIHandler) handlePutConfig(w http.ResponseWriter, r *http.Request) {
@@ -496,7 +497,9 @@ func (a *APIHandler) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 	next.Panel.SessionSecret = cur.Panel.SessionSecret
 	next.Panel.Users = cur.Panel.Users
 
-	if next.Panel.Turnstile.SiteKey == "" && next.Panel.Turnstile.SecretKey == "" {
+	if payload.ClearTurnstile {
+		next.Panel.Turnstile = config.TurnstileConfig{}
+	} else if next.Panel.Turnstile.SiteKey == "" && next.Panel.Turnstile.SecretKey == "" {
 		next.Panel.Turnstile = cur.Panel.Turnstile
 	} else if next.Panel.Turnstile.SecretKey == "" || next.Panel.Turnstile.SecretKey == secretPlaceholder {
 		next.Panel.Turnstile.SecretKey = cur.Panel.Turnstile.SecretKey

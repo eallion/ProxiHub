@@ -4,7 +4,7 @@ import type {
 } from "@simplewebauthn/browser";
 
 export type DomainKind = "registry" | "github" | "huggingface";
-export type GlobalAccessMode = "any" | "public" | "internal" | "direct" | "cf_dns" | "cf_tunnel";
+export type GlobalAccessMode = "any" | "direct" | "cdn" | "internal";
 export type AccessMode = "inherit" | GlobalAccessMode;
 export type ACLMode = "disabled" | "allowlist" | "blocklist";
 
@@ -318,7 +318,7 @@ export const api = {
     ),
   overview: () => apiRequest<OverviewResponse>("/api/overview"),
   getConfig: () => apiRequest<ConfigResponse>("/api/config"),
-  putConfig: (payload: { config: ProxyConfig; clear_docker_hub_pwd?: boolean }) =>
+  putConfig: (payload: { config: ProxyConfig; clear_docker_hub_pwd?: boolean; clear_turnstile?: boolean }) =>
     apiRequest<{ config: ProxyConfig }>("/api/config", {
       method: "PUT",
       body: JSON.stringify(payload),

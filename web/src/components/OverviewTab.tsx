@@ -19,11 +19,9 @@ interface OverviewTabProps {
 
 const CHANNEL_LABEL: Record<string, string> = {
   any: "不限接入方式",
-  public: "仅公网 IP",
+  direct: "公网直连",
+  cdn: "公网代理",
   internal: "内网组网",
-  direct: "公网 A 记录直连",
-  cf_dns: "Cloudflare DNS",
-  cf_tunnel: "Cloudflare Tunnel",
 };
 
 function isExamplePlaceholderDomain(domain: string): boolean {
@@ -158,9 +156,27 @@ export function OverviewTab({ overview, onOpenDomains }: OverviewTabProps) {
         </Surface>
 
         <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-4">
-          <div className="text-xs text-kumo-subtle">全局接入</div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-kumo-subtle">全局接入</span>
+            {overview.authenticated && (
+              <button
+                type="button"
+                onClick={onOpenDomains}
+                aria-label={`查看或管理已启用代理域名，当前已启用 ${allEnabledDomains.length}/${bindableDomains.length}`}
+                className="text-[11px] font-medium text-kumo-default hover:underline cursor-pointer"
+              >
+                管理 →
+              </button>
+            )}
+          </div>
           <div className="mt-2 flex items-center gap-2">
             <Badge variant="primary">{globalAccessLabel}</Badge>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs text-kumo-subtle">
+            <span>已启用的代理域名:</span>
+            <span className="tabular-nums text-kumo-default">
+              {allEnabledDomains.length}/{bindableDomains.length}
+            </span>
           </div>
         </Surface>
 
@@ -196,31 +212,6 @@ export function OverviewTab({ overview, onOpenDomains }: OverviewTabProps) {
         </div>
       )}
 
-      <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-xs text-kumo-subtle">已启用的代理域名</div>
-            <div className="mt-1 font-mono text-2xl font-semibold tabular-nums">
-              {allEnabledDomains.length}
-              <span className="text-sm font-normal text-kumo-subtle">/{bindableDomains.length}</span>
-            </div>
-          </div>
-          {overview.authenticated ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={onOpenDomains}
-              aria-label={`查看或管理已启用代理域名，当前已启用 ${allEnabledDomains.length}/${bindableDomains.length}`}
-            >
-              管理域名绑定
-            </Button>
-          ) : (
-            <span className="text-xs text-kumo-subtle">登录后可管理域名绑定</span>
-          )}
-        </div>
-      </Surface>
-
       {/* Full-Width Docker / OCI Registries & Hugging Face Command Generator */}
       <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-5 space-y-5">
         <h2 className="text-base font-semibold">容器镜像与 Hugging Face 加速</h2>
@@ -231,7 +222,7 @@ export function OverviewTab({ overview, onOpenDomains }: OverviewTabProps) {
           </div>
         ) : (
           <>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
               <IconSelect
                 label="选择镜像 / 模型代理域名"
                 value={selectedMirror.id}

@@ -46,22 +46,18 @@ const EMPTY_BINDING: DomainBinding = {
 
 const ACCESS_MODE_BADGE: Record<AccessMode, { label: string; variant: "outline" | "primary" | "secondary" | "beta" }> = {
   inherit: { label: "跟随全局", variant: "outline" },
-  any: { label: "不限通道", variant: "outline" },
-  public: { label: "仅公网 IP", variant: "secondary" },
-  internal: { label: "仅内网 IP", variant: "beta" },
-  direct: { label: "仅公网直连", variant: "secondary" },
-  cf_dns: { label: "仅 CF DNS", variant: "primary" },
-  cf_tunnel: { label: "仅 CF Tunnel", variant: "primary" },
+  any: { label: "不限", variant: "outline" },
+  direct: { label: "公网直连", variant: "secondary" },
+  cdn: { label: "公网代理", variant: "primary" },
+  internal: { label: "内网", variant: "beta" },
 };
 
 const VALID_ACCESS_MODES: ReadonlySet<string> = new Set([
   "inherit",
   "any",
-  "public",
-  "internal",
   "direct",
-  "cf_dns",
-  "cf_tunnel",
+  "cdn",
+  "internal",
 ]);
 
 const KIND_LABEL: Record<DomainKind, string> = {
@@ -821,12 +817,10 @@ export function DomainsTab({ panelDomain, domains, onChanged }: DomainsTabProps)
                 }}
               >
                 <Select.Option value="inherit">跟随全局接入限制</Select.Option>
-                <Select.Option value="any">不限通道（公网 / 内网 / CF）</Select.Option>
-                <Select.Option value="public">仅公网 IP 访问</Select.Option>
-                <Select.Option value="internal">仅内网 IP 访问（局域网 / VPN / Mesh 等内网）</Select.Option>
-                <Select.Option value="direct">仅公网 A 记录直连</Select.Option>
-                <Select.Option value="cf_dns">仅 Cloudflare DNS 代理</Select.Option>
-                <Select.Option value="cf_tunnel">仅 Cloudflare Tunnel</Select.Option>
+                <Select.Option value="any">不限</Select.Option>
+                <Select.Option value="direct">公网直连（直接解析到 ProxiHub）</Select.Option>
+                <Select.Option value="cdn">公网代理（Cloudflare CDN/Tunnel、EdgeOne、CloudFront 等）</Select.Option>
+                <Select.Option value="internal">内网（纯内网 / 虚拟组网 / VPN）</Select.Option>
               </Select>
             </div>
 

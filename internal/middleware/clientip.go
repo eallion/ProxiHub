@@ -17,7 +17,7 @@ type ClientInfo struct {
 }
 
 // ExtractClientInfo resolves the real client IP without trusting spoofed headers from untrusted peers,
-// distinguishing direct A-record, private internal network, Cloudflare DNS Proxy, and Cloudflare Tunnel ingress.
+// classifying ingress as direct public A-record, generic CDN/proxy, or private internal network.
 func ExtractClientInfo(r *http.Request, snap *config.CompiledSnapshot) ClientInfo {
 	peerIP, hasPeer := parseAddrOrHostPort(r.RemoteAddr)
 	if !hasPeer {
@@ -27,17 +27,14 @@ func ExtractClientInfo(r *http.Request, snap *config.CompiledSnapshot) ClientInf
 	fromTrusted := MatchAnyPrefix(peerIP, snap.TrustedProxies)
 
 	clientIP := peerIP
-	hasCFHeader := false
-	realIP := netip.Addr{}
-	hasRealIP := false
+	hasCDNHeader := false
+	hasPublicRelay := false
 
 	if fromTrusted {
-		hasCFHeader = r.Header.Get("CF-Connecting-IP") != "" ||
-			r.Header.Get("CF-Ray") != "" ||
-			strings.Contains(strings.ToLower(r.Header.Get("CDN-Loop")), "cloudflare")
+		hasCDNHeader = detectCDNHeaders(r.Header)
 
 		cfIP, hasCFIP := parseSingleHeaderIP(r.Header.Get("CF-Connecting-IP"))
-		realIP, hasRealIP = parseSingleHeaderIP(r.Header.Get("X-Real-IP"))
+		realIP, hasRealIP := parseSingleHeaderIP(r.Header.Get("X-Real-IP"))
 		xff := r.Header.Get("X-Forwarded-For")
 
 		if hasCFIP {
@@ -47,25 +44,26 @@ func ExtractClientInfo(r *http.Request, snap *config.CompiledSnapshot) ClientInf
 		} else if xff != "" {
 			clientIP = resolveFromXFF(xff, peerIP, snap.TrustedProxies)
 		}
+
+		if !isLocalOrInternal(peerIP, snap.InternalCIDRs) {
+			hasPublicRelay = true
+		}
+		if hasRealIP && realIP != clientIP &&
+			!MatchAnyPrefix(realIP, snap.TrustedProxies) &&
+			!isLocalOrInternal(realIP, snap.InternalCIDRs) {
+			hasPublicRelay = true
+		}
+		if hasPublicRelayInXFF(xff, clientIP, snap.TrustedProxies, snap.InternalCIDRs) {
+			hasPublicRelay = true
+		}
 	}
 
 	channel := config.AccessDirect
 	switch {
-	case hasCFHeader:
-		channel = config.AccessCFTunnel
-		if r.Header.Get("Cf-Tunnel-Id") == "" {
-			peerIsPublicEdge := !isLocalOrInternal(peerIP, snap.InternalCIDRs)
-			realIPIsPublicRelay := hasRealIP && realIP != clientIP &&
-				!MatchAnyPrefix(realIP, snap.TrustedProxies) &&
-				!isLocalOrInternal(realIP, snap.InternalCIDRs)
-			xffHasPublicRelay := hasPublicRelayInXFF(r.Header.Get("X-Forwarded-For"), clientIP, snap.TrustedProxies, snap.InternalCIDRs)
-
-			if peerIsPublicEdge || realIPIsPublicRelay || xffHasPublicRelay {
-				channel = config.AccessCFDNS
-			}
-		}
 	case MatchAnyPrefix(clientIP, snap.InternalCIDRs):
 		channel = config.AccessInternal
+	case hasCDNHeader || hasPublicRelay:
+		channel = config.AccessCDN
 	}
 
 	return ClientInfo{
@@ -74,6 +72,30 @@ func ExtractClientInfo(r *http.Request, snap *config.CompiledSnapshot) ClientInf
 		FromTrusted: fromTrusted,
 		Channel:     channel,
 	}
+}
+
+func detectCDNHeaders(h http.Header) bool {
+	if strings.TrimSpace(h.Get("CF-Connecting-IP")) != "" ||
+		strings.TrimSpace(h.Get("CF-Ray")) != "" ||
+		strings.TrimSpace(h.Get("Cf-Tunnel-Id")) != "" ||
+		strings.TrimSpace(h.Get("CDN-Loop")) != "" ||
+		strings.TrimSpace(h.Get("X-Amz-Cf-Id")) != "" ||
+		strings.TrimSpace(h.Get("EO-Connecting-IP")) != "" ||
+		strings.TrimSpace(h.Get("EO-LOG-UUID")) != "" {
+		return true
+	}
+	for key := range h {
+		lower := strings.ToLower(key)
+		if strings.HasPrefix(lower, "eo-") ||
+			strings.HasPrefix(lower, "x-amz-cf-") ||
+			strings.HasPrefix(lower, "x-edgeone-") ||
+			strings.HasPrefix(lower, "x-azure-") ||
+			strings.HasPrefix(lower, "x-akamai-") ||
+			strings.HasPrefix(lower, "x-fastly-") {
+			return true
+		}
+	}
+	return false
 }
 
 func isLocalOrInternal(addr netip.Addr, internal []netip.Prefix) bool {

@@ -1,5 +1,7 @@
 # ProxiHub
 
+**自建 Docker/Git 代理网关，支持 Tailscale、EasyTier 等虚拟组网，安全隔离公网访问。**
+
 基于 Go 与 React（[`@cloudflare/kumo`](https://github.com/cloudflare/kumo) / Base UI）构建的自托管多域综合代理网关，面向自建镜像加速、Git 代码托管加速与 Hugging Face 模型下载加速设计。单一静态二进制文件内嵌前端控制台，所有服务配置均可在 Web 面板热更新并原子写回 YAML，兼顾强登录安全、灵活域名路由与接入流量精细控制。
 
 ---
@@ -26,7 +28,21 @@
 
 ## 核心特性与支持服务
 
-### 1. 支持的代理服务
+### 1. 安全、认证与多因素保护
+
+- **默认全面板强制登录，可选公开两个页面**：所有页面与管理 API（`/api/overview`、`/api/config` 等）默认必须登录后才可访问；设置 `panel.public_view: true`（或环境变量 `PROXIHUB_PUBLIC_VIEW=true`）后仅公开「镜像与概览」与「Git 加速」两个页面及其只读接口，其余页面与管理 API 仍需登录。公开模式下不返回客户端 IP、用户名或账户凭据信息。
+- **脱敏与可信源识别**：登录后状态卡片默认对当前客户端 IP 进行打码脱敏，点击才展示完整 IP；严格通过 `server.trusted_proxies` 校验 `CF-Connecting-IP` 与 `X-Real-IP`，防止普通客户端伪造请求头绕过限制。
+- **RFC 6238 TOTP 两步验证（2FA）**：控制台内置绑定二维码生成与 Base32 密钥导出，登录二次校验具备单时间步长防重放保护。
+- **WebAuthn Passkey 通行密钥**：支持在受信任安全上下文中绑定密码管理器、系统生物识别、钥匙串或硬件安全密钥，实现登录页一键无密码登录。
+- **Cloudflare Turnstile 与 Zero Trust Access**：支持环境变量启用 Turnstile 登录人机验证，以及 Cloudflare Access RS256 JWKS JWT 验签免密登录。
+
+### 2. 多维度流量与接入控制
+
+- **代理域名统一接入限制 + 单域覆盖**：支持在「项目与安全设置」统一约束为 `any`（不限）、`direct`（公网直连，直接 A 记录解析到部署 ProxiHub 的服务器）、`cdn`（公网代理，包含 Cloudflare CDN/Tunnel、EdgeOne、CloudFront 等一切非纯 A 记录的 CDN 代理）、`internal`（纯内网 / 虚拟组网 / VPN），并可在「域名绑定」针对单个域名覆盖（全局设置不影响已登录用户访问管理面板）。
+- **并发与带宽限流**：同时限制全局/单 IP 最大并发连接数、全局/单 IP 下行下载速率（`KB/s`），以及按 IPv4 `/32`、IPv6 `/64` 的每秒 HTTP 请求速率（Token Bucket）。
+- **黑白名单 ACL**：支持代理流量的 IP/CIDR 白名单与黑名单（默认不启用且列表为空），以及跨 Docker 仓库与 Git 项目的通配符仓库黑白名单（例如 `library/*`、`my-org/*`）。
+
+### 3. 支持的代理服务
 
 | 类别 | ID | 上游 |
 | --- | --- | --- |
@@ -66,20 +82,6 @@
 - **AI**：支持 `HF_ENDPOINT`、`HEAD` 元数据头（`X-Repo-Commit`、`X-Linked-Etag`、`ETag`）透传与 Xet CAS JSON 元数据重写。
 - 默认全部 **30 个内置服务预设**均预填为 **`*.example.com` 示例域名且关闭（`enabled: false`）**；控制台内 `*.example.com` 占位行无法直接启用，只有当您将其替换为自己的实际域名并开启开关后才会对外路由。
 
-### 2. 安全、认证与多因素保护
-
-- **默认全面板强制登录，可选公开两个页面**：所有页面与管理 API（`/api/overview`、`/api/config` 等）默认必须登录后才可访问；设置 `panel.public_view: true`（或环境变量 `PROXIHUB_PUBLIC_VIEW=true`）后仅公开「镜像与概览」与「Git 加速」两个页面及其只读接口，其余页面与管理 API 仍需登录。公开模式下不返回客户端 IP、用户名或账户凭据信息。
-- **脱敏与可信源识别**：登录后状态卡片默认对当前客户端 IP 进行打码脱敏，点击才展示完整 IP；严格通过 `server.trusted_proxies` 校验 `CF-Connecting-IP` 与 `X-Real-IP`，防止普通客户端伪造请求头绕过限制。
-- **RFC 6238 TOTP 两步验证（2FA）**：控制台内置绑定二维码生成与 Base32 密钥导出，登录二次校验具备单时间步长防重放保护。
-- **WebAuthn Passkey 通行密钥**：支持在受信任安全上下文中绑定密码管理器、系统生物识别、钥匙串或硬件安全密钥，实现登录页一键无密码登录。
-- **Cloudflare Turnstile 与 Zero Trust Access**：支持环境变量启用 Turnstile 登录人机验证，以及 Cloudflare Access RS256 JWKS JWT 验签免密登录。
-
-### 3. 多维度流量与接入控制
-
-- **全局统一接入限制 + 单域覆盖**：支持在「项目与安全设置」统一约束为 `any`（不限）、`public`（仅公网 IP）、`internal`（仅内网 IP）、`direct`（仅公网 A 记录直连）、`cf_dns`（仅 Cloudflare DNS 小黄云代理）、`cf_tunnel`（仅 Cloudflare Tunnel 隧道），并可在「域名绑定」针对单个域名覆盖（全局设置不影响已登录用户访问管理面板）。
-- **并发与带宽限流**：同时限制全局/单 IP 最大并发连接数、全局/单 IP 下行下载速率（`KB/s`），以及按 IPv4 `/32`、IPv6 `/64` 的每秒 HTTP 请求速率（Token Bucket）。
-- **黑白名单 ACL**：支持代理流量的 IP/CIDR 白名单与黑名单（默认不启用且列表为空），以及跨 Docker 仓库与 Git 项目的通配符仓库黑白名单（例如 `library/*`、`my-org/*`）。
-
 ---
 
 ## 架构与流量隔离模型
@@ -112,11 +114,18 @@ ProxiHub 严格根据 HTTP 请求的 `Host` 请求头实施双面隔离（见 [r
 
 ## 快速部署（Docker Compose，以 Nginx 为例）
 
+### 前置要求
+
+- **1 台 VPS**：任意可运行 Docker / 二进制文件的 Linux 主机（公网 VPS 或内网服务器均可）。
+- **1 个面板域名（非必要）**：用于访问控制台；没有也可直接通过 IP / 内网地址访问。
+- **若干代理域名**：按需为启用的镜像、Git、模型服务各准备独立代理域名。
+- **Tailscale、EasyTier 等虚拟组网（非必要）**：用于虚拟内网内安全访问代理域名，并与公网访问隔离。
+
 ### 步骤 1：准备配置目录与环境变量
 
 ```bash
 git clone https://github.com/eallion/ProxiHub.git
-cd proxy/deploy
+cd ProxiHub/deploy
 cp .env.example .env
 ```
 
@@ -236,11 +245,11 @@ sudo cp config.example.yaml /etc/proxihub/config.yaml
 sudo chmod 0600 /etc/proxihub/config.yaml
 ```
 
-2. 查看支持的命令行参数（见 [main.go](cmd/proxihub/main.go)）：
+1. 查看支持的命令行参数（见 [main.go](cmd/proxihub/main.go)）：
    - `-config`：YAML 配置文件路径（默认读取环境变量 `PROXIHUB_CONFIG`，否则为当前目录 `config.yaml`）。
    - `-listen`：可选覆盖监听地址（如 `127.0.0.1:62077`）。
 
-3. 创建 `/etc/systemd/system/proxihub.service`：
+2. 创建 `/etc/systemd/system/proxihub.service`：
 
 ```ini
 [Unit]
@@ -304,14 +313,14 @@ sudo journalctl -u proxihub -f
 - **上游目标智能搜索与协议补全**：在新增或编辑弹窗的「上游目标 URL」输入关键字（如 `quay`、`ghcr`、`gitlab`、`hf`）即可在下拉列表筛选内置支持的 30 个上游目标并自动同步推荐类型与参数；同时支持自定义输入，若省略协议会提示补全 `https://` 或 `http://`。
 - **导出域名绑定**：支持按当前排序与筛选条件导出，提供**仅导出域名**（`TXT` / `JSON` / `YAML`，适合批量配置 DNS 或 Nginx）与**导出全部信息**（`YAML` / `JSON`，含完整路由与改写参数）2 种模式。
 - **安全约束**：未设置真实域名的示例行（`*.example.com` 或留空域名）开关保持锁定关闭状态，只有替换为您的实际代理域名后方可开启。
-- **单域细粒度配置**：编辑弹窗中可单独覆盖该域名的接入限制（`跟随全局` / `不限通道` / `仅公网 IP` / `仅内网 IP` / `仅公网直连` / `仅 CF DNS` / `仅 CF Tunnel`），针对 Registry 设置默认命名空间或 Auth Realm，针对 Git 开启/关闭脚本改写与 Git LFS 改写，针对 Hugging Face 开启/关闭 Xet 改写。
+- **单域细粒度配置**：编辑弹窗中可单独覆盖该域名的接入限制（`跟随全局` / `不限` / `公网直连` / `公网代理` / `内网`），针对 Registry 设置默认命名空间或 Auth Realm，针对 Git 开启/关闭脚本改写与 Git LFS 改写，针对 Hugging Face 开启/关闭 Xet 改写。
 
 ### 4. 项目与安全设置页
 
 顶部与底部均提供保存按钮，所有更改保存后即时热生效：
 
-- **面板设置与统一接入限制（双独立卡片）**：配置控制台域名，以及全局默认接入方式（`security.access_mode`）。
-- **Cloudflare Zero Trust 与 Turnstile**：热开关 Cloudflare Access 并配置 `Team Domain` 与 `AUD Tag`；展示 Turnstile 环境变量激活状态。
+- **面板设置与代理域名统一接入限制（双独立卡片）**：配置控制台域名，以及全局默认接入方式（`security.access_mode`）。
+- **Cloudflare Zero Trust 与 Turnstile**：热开关 Cloudflare Access 并配置 `Team Domain` 与 `AUD Tag`；可直接在面板配置 Turnstile `Site Key` 与 `Secret Key`（也支持 `PROXIHUB_TURNSTILE_SITE_KEY` / `PROXIHUB_TURNSTILE_SECRET_KEY` 环境变量启动覆盖）。
 - **连接数、请求频次与下载速率控制**：独立控制全局/单 IP 最大并发连接数、HTTP 每秒速率与 Burst、全局限速与单 IP 限速（`KB/s`）以及免限流 CIDR。
 - **代理流量 IP / CIDR 黑白名单**：默认未启用（`disabled`）且列表为空；启用后仅过滤代理域名请求来源 IP，不影响控制台访问。
 - **仓库通配符黑白名单**：使用 `*` 通配符过滤镜像或 Git 仓库路径（如 `library/*`、`org/app`）。
@@ -404,10 +413,12 @@ curl -fL -C - -o config.json "https://hf.example.io/Qwen/Qwen2.5-7B-Instruct/res
 
 1. 在 Cloudflare Dashboard 进入 **Turnstile -> Add site**，将您的面板域名（如 `dash.example.com`）填入 Hostname list，获取 **Site Key** 与 **Secret Key**。
 2. 写入 `deploy/.env` 并重启容器：
+
    ```dotenv
    PROXIHUB_TURNSTILE_SITE_KEY=your_site_key
    PROXIHUB_TURNSTILE_SECRET_KEY=your_secret_key
    ```
+
 3. 必须同时配置 `SITE_KEY` 与 `SECRET_KEY` 才会激活；激活后未携带有效 `turnstile_token` 的密码登录请求将被拒绝。
 
 ### B. Cloudflare Zero Trust Access（SSO 免密登录联动）
@@ -438,16 +449,19 @@ curl -fL -C - -o config.json "https://hf.example.io/Qwen/Qwen2.5-7B-Instruct/res
 支持通过环境变量或在面板中配置，两者生效逻辑一致：
 
 - **方式 A（推荐，写入 `deploy/.env` 并重启）**：
+
   ```dotenv
   PROXIHUB_CF_ACCESS_ENABLED=true
   PROXIHUB_CF_ACCESS_TEAM_DOMAIN=myteam.cloudflareaccess.com
-  PROXIHUB_CF_ACCESS_AUD=<你的64位AUD标识>
+  PROXIHUB_CF_ACCESS_AUD=<你的 64 位 AUD 标识>
   # 可选：同时为初始管理员预设绑定邮箱
   PROXIHUB_ADMIN_CF_EMAIL=user@example.com
   ```
+
 - **方式 B（在面板热配置）**：使用账号密码登录控制台后，进入 **“项目与安全设置” -> “Cloudflare Zero Trust 与 Turnstile”**，开启 **“启用 Cloudflare Access 认证联动”** 并填入 `Team Domain` 与 `Audience (AUD) Tag`。
 
 > **安全校验机制**：
+>
 > - 启用 Cloudflare Access 后，`team_domain` 与 `aud` 均为必填项。后端会从 Cloudflare 官方端点 `https://<team_domain>/cdn-cgi/access/certs` 获取 JWKS 公钥，严格校验 `Cf-Access-Jwt-Assertion` 请求头（或 `CF_Authorization` Cookie）的 RS256 签名、`iss`、`aud` 与过期时间。
 > - 不再信任仅由代理转发的 `Cf-Access-Authenticated-User-Email` 请求头，避免绕过 Cloudflare Access 伪造邮箱登录。
 
@@ -465,17 +479,17 @@ curl -fL -C - -o config.json "https://hf.example.io/Qwen/Qwen2.5-7B-Instruct/res
 
 程序默认仅在内部端口 `62077` 提供 HTTP 服务（宿主机回环 `127.0.0.1:62077`），不直接占用 80/443。您可根据实际部署环境在同一实例上同时使用多种接入通道：
 
-### 1. Cloudflare Tunnel（`cf_tunnel`）
+### 1. Cloudflare Tunnel（`cdn`）
 
 - 配置文件参考：[deploy/cloudflared/config.yml](deploy/cloudflared/config.yml)
 - 由 `cloudflared` 隧道从服务器内网出站直接连接 `http://127.0.0.1:62077`，无需在防火墙开放任何入站端口；在 Cloudflare DNS 中添加 `CNAME` 指向 `<TUNNEL_UUID>.cfargotunnel.com` 即可。
 - 面板域名建议配合 Cloudflare Zero Trust Access 策略（见上文）。
 
-### 2. Cloudflare DNS 小黄云代理（`cf_dns`）
+### 2. Cloudflare DNS 小黄云代理（`cdn`）
 
 - 在 Cloudflare DNS 中将独立域名（如 `docker.example.org`、`github.example.net`）以 A/AAAA 记录指向 VPS 公网 IP 并开启**橙云代理（Proxied）**。
 - 服务器端以 Nginx（宿主机 [deploy/nginx/direct.conf](deploy/nginx/direct.conf) 或 Compose [deploy/nginx/compose.conf](deploy/nginx/compose.conf)）监听 443 并反代至 `62077`（务必保留 `proxy_set_header X-Real-IP $remote_addr;`；Caddy 可选模板见 [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile)）。
-- 后端会结合 `CF-Connecting-IP` 与中转的 Cloudflare 公网边缘 IP 自动识别为 `cf_dns` 模式（区别于 `cf_tunnel`）。
+- 后端会结合 `CF-Connecting-IP`、`CF-Ray`、`CDN-Loop` 等 CDN 特征头与中转的公网边缘 IP 自动识别为 `cdn` 通道（Cloudflare CDN、Cloudflare Tunnel、EdgeOne、CloudFront 等统一归入 `cdn`）。
 - **平台限制提示**：Cloudflare 免费代理存在单次请求体 100MB 限制，常规拉取（GET）与克隆可用，大体积上传推送请配合 A 记录直连或内网使用。
 
 ### 3. 公网 A 记录直连（`direct`）
@@ -489,7 +503,7 @@ curl -fL -C - -o config.json "https://hf.example.io/Qwen/Qwen2.5-7B-Instruct/res
 当代理域名（例如 `github.internal-zone.net` 或 `docker.corp-net.org`）**仅解析到内网 IP**、不开放公网 80/443，且仅通过各类私有网络（传统局域网、企业内网专线、WireGuard、IPsec、ZeroTier、Mesh 组网等）加速访问时：
 
 1. **勾选内网网段并限定内网访问**
-   - 面板域名可正常对公网登录访问，而在 **“项目与安全设置” -> “统一接入限制”** 中选择 **“仅内网 IP 访问（传统局域网 / VPN / 虚拟组网 / Mesh 组网）”**（或在 **“域名绑定”** 中单独设为 `internal`），并在 **“内网网段定义”** 中**勾选**您实际使用的内网 CIDR（默认不预置任何网段，按需勾选或填写自定义 CIDR）。
+   - 面板域名可正常对公网登录访问，而在 **“项目与安全设置” -> “代理域名统一接入限制”** 中选择 **“内网（纯内网 / 虚拟组网 / VPN）”**（或在 **“域名绑定”** 中单独设为 `internal`），并在 **“内网网段定义”** 中**勾选**您实际使用的内网 CIDR（默认不勾选任何网段，按需勾选或填写自定义 CIDR）。
 2. **内网 DNS / hosts 解析**
    - 通过内网 DNS、Split DNS 或客户端 `/etc/hosts` 将代理域名解析到服务器在内网中的私有 IP（例如 `100.64.0.10` 或 `10.0.0.1`）。
 3. **通过 ACME DNS-01 API 申请受信任 HTTPS 证书**
@@ -583,7 +597,7 @@ server {
 - `client_max_body_size 0;`：取消 Nginx 默认 1MB 请求体上限，防止大文件上传/Git push 返回 `413`。
 - `proxy_request_buffering off;` 与 `proxy_buffering off;`：禁用请求/响应磁盘缓冲，保证大镜像层、Git pack 与模型权重实时流式回传。
 - `proxy_read_timeout 600s;` / `proxy_send_timeout 600s;`：对齐后端 `upstream.timeout`（默认 `600s`），防止慢速大文件传输中断。
-- `proxy_set_header Host $host;` 与 `proxy_set_header X-Real-IP $remote_addr;`：确保后端准确匹配独立代理域名并识别 Cloudflare 回源 IP（区分 `cf_dns` 与 `cf_tunnel`）。
+- `proxy_set_header Host $host;` 与 `proxy_set_header X-Real-IP $remote_addr;`：确保后端准确匹配独立代理域名并识别 CDN 回源 IP（Cloudflare、EdgeOne、CloudFront 等统一识别为 `cdn` 通道）。
 
 ```bash
 sudo ln -s /etc/nginx/sites-available/proxihub.conf /etc/nginx/sites-enabled/
@@ -756,9 +770,9 @@ export Ali_Secret="your_alibaba_api_secret"
    - 确认请求域名没有与 `panel.domain`（控制台域名）重复，两类域名必须独立。
 
 2. **代理请求返回 `403 Forbidden`，提示 `access mode ...` 或 IP 受限**
-   - 检查该域名的接入限制（以及全局「统一接入限制」）：若设为 `internal`，必须在「项目与安全设置 -> 内网网段定义」勾选对应私网 CIDR。
+   - 检查该域名的接入限制（以及全局「代理域名统一接入限制」）：若设为 `internal`，必须在「项目与安全设置 -> 内网网段定义」勾选对应私网 CIDR。
    - 若经过本机 Nginx、Docker 网桥或 `cloudflared` 转发，检查 `server.trusted_proxies` 是否覆盖网关源 IP；若未覆盖，代理会忽略 `X-Real-IP` / `CF-Connecting-IP` 并按直连处理。
-   - 若在面板启用了 `仅 CF DNS`，确认该域名在 Cloudflare DNS 已启用橙云代理，且 Nginx 保留 `proxy_set_header X-Real-IP $remote_addr;`。
+   - 若该域名的接入限制为 `cdn`，确认该域名在 Cloudflare DNS 已启用橙云代理（或经 EdgeOne / CloudFront 等 CDN 代理），且 Nginx 保留 `proxy_set_header X-Real-IP $remote_addr;`。
 
 3. **大镜像推送或模型下载报错 `413` / `504` / 中途断开**
    - 宿主机或容器 Nginx 必须保留 `client_max_body_size 0;`、`proxy_request_buffering off;`、`proxy_buffering off;`、`proxy_read_timeout 600s;` 与 `proxy_send_timeout 600s;`。

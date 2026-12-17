@@ -50,29 +50,19 @@ func CheckAccessMode(info ClientInfo, snap *config.CompiledSnapshot, binding con
 	switch mode {
 	case "", config.AccessAny:
 		return true, ""
-	case config.AccessPublic:
-		if info.Channel == config.AccessInternal || (info.HasIP && snap != nil && MatchAnyPrefix(info.IP, snap.InternalCIDRs)) {
-			return false, "access is restricted to public IP networks"
+	case config.AccessDirect:
+		if info.Channel != config.AccessDirect {
+			return false, "access requires direct public A-record ingress (no CDN/proxy)"
+		}
+		return true, ""
+	case config.AccessCDN:
+		if info.Channel != config.AccessCDN {
+			return false, "access requires CDN/proxy ingress"
 		}
 		return true, ""
 	case config.AccessInternal:
 		if info.Channel != config.AccessInternal {
 			return false, "access is restricted to private internal networks"
-		}
-		return true, ""
-	case config.AccessDirect:
-		if info.Channel != config.AccessDirect {
-			return false, "access requires direct public A-record ingress"
-		}
-		return true, ""
-	case config.AccessCFDNS:
-		if info.Channel != config.AccessCFDNS {
-			return false, "access requires Cloudflare DNS proxy ingress"
-		}
-		return true, ""
-	case config.AccessCFTunnel:
-		if info.Channel != config.AccessCFTunnel {
-			return false, "access requires Cloudflare Tunnel ingress"
 		}
 		return true, ""
 	default:

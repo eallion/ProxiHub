@@ -14,11 +14,21 @@ interface SecurityTabProps {
 const INTERNAL_CIDR_PRESETS: ReadonlyArray<{ cidr: string; label: string }> = [
   { cidr: "127.0.0.0/8", label: "127.0.0.0/8 (IPv4 本机回环)" },
   { cidr: "::1/128", label: "::1/128 (IPv6 本机回环)" },
-  { cidr: "10.0.0.0/8", label: "10.0.0.0/8 (RFC 1918 私网 / 传统局域网 / 虚拟内网)" },
-  { cidr: "172.16.0.0/12", label: "172.16.0.0/12 (RFC 1918 / Docker 默认网桥)" },
+  { cidr: "10.0.0.0/8", label: "10.0.0.0/8 (RFC 1918 私网 / WireGuard、OpenVPN 等常见组网)" },
+  { cidr: "172.16.0.0/12", label: "172.16.0.0/12 (RFC 1918 / Docker 默认网桥 / Cloudflare WARP)" },
   { cidr: "192.168.0.0/16", label: "192.168.0.0/16 (RFC 1918 传统局域网)" },
-  { cidr: "100.64.0.0/10", label: "100.64.0.0/10 (RFC 6598 CGNAT / Mesh 组网 / 虚拟组网)" },
-  { cidr: "fc00::/7", label: "fc00::/7 (IPv6 ULA 私有网段)" },
+  { cidr: "169.254.0.0/16", label: "169.254.0.0/16 (IPv4 链路本地 / APIPA)" },
+  { cidr: "fe80::/10", label: "fe80::/10 (IPv6 链路本地)" },
+  { cidr: "100.64.0.0/10", label: "100.64.0.0/10 (RFC 6598 CGNAT / Tailscale、Headscale、NetBird 等 Mesh 组网)" },
+  { cidr: "100.96.0.0/12", label: "100.96.0.0/12 (Cloudflare WARP / Cloudflare Mesh 默认 IPv4)" },
+  { cidr: "10.126.126.0/24", label: "10.126.126.0/24 (EasyTier 默认虚拟网段)" },
+  { cidr: "10.147.17.0/24", label: "10.147.17.0/24 (ZeroTier 常用虚拟网段)" },
+  { cidr: "10.8.0.0/24", label: "10.8.0.0/24 (OpenVPN 常见默认网段)" },
+  { cidr: "192.168.100.0/24", label: "192.168.100.0/24 (Nebula 常见示例网段)" },
+  { cidr: "198.18.0.0/15", label: "198.18.0.0/15 (TUN / Clash、Mihomo 等代理虚拟网卡)" },
+  { cidr: "fc00::/7", label: "fc00::/7 (IPv6 ULA 私有网段 / ZeroTier、EasyTier 等 IPv6 组网)" },
+  { cidr: "fd7a:115c:a1e0::/48", label: "fd7a:115c:a1e0::/48 (Tailscale / Headscale IPv6)" },
+  { cidr: "2606:4700:0cf1:1000::/64", label: "2606:4700:0cf1:1000::/64 (Cloudflare WARP / Cloudflare Mesh 默认 IPv6)" },
 ];
 
 const INTERNAL_PRESET_SET = new Set(INTERNAL_CIDR_PRESETS.map((p) => p.cidr));
@@ -43,11 +53,9 @@ function formatKBpsHint(kbps: string): string {
 
 const VALID_GLOBAL_ACCESS: ReadonlySet<string> = new Set([
   "any",
-  "public",
-  "internal",
   "direct",
-  "cf_dns",
-  "cf_tunnel",
+  "cdn",
+  "internal",
 ]);
 
 export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabProps) {
@@ -55,10 +63,14 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
   const [panelDomain, setPanelDomain] = useState("");
   const [globalAccessMode, setGlobalAccessMode] = useState<GlobalAccessMode>("any");
 
-  // Cloudflare Access global configuration
+  // Cloudflare Access & Turnstile configuration
   const [cfEnabled, setCfEnabled] = useState(false);
   const [cfTeamDomain, setCfTeamDomain] = useState("");
   const [cfAUD, setCfAUD] = useState("");
+  const [turnstileEnabled, setTurnstileEnabled] = useState(false);
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState("");
+  const [turnstileSecretKey, setTurnstileSecretKey] = useState("");
+  const [hasExistingTurnstileSecret, setHasExistingTurnstileSecret] = useState(false);
 
   // HTTP request rate limit
   const [rateEnabled, setRateEnabled] = useState(true);
@@ -124,6 +136,12 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
     setCfEnabled(config.panel.cf_access.enabled);
     setCfTeamDomain(config.panel.cf_access.team_domain ?? "");
     setCfAUD(config.panel.cf_access.aud ?? "");
+    const turnstile = config.panel.turnstile;
+    const existingTurnstileSecret = Boolean(turnstile?.secret_key);
+    setHasExistingTurnstileSecret(existingTurnstileSecret);
+    setTurnstileEnabled(Boolean(turnstile?.site_key && existingTurnstileSecret));
+    setTurnstileSiteKey(turnstile?.site_key ?? "");
+    setTurnstileSecretKey("");
 
     setRateEnabled(config.security.rate_limit.enabled);
     setRps(String(config.security.rate_limit.requests_per_second));
@@ -207,6 +225,16 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
       setError("下载速率限制（KB/s）必须为大于等于 0 的整数");
       return;
     }
+    if (turnstileEnabled) {
+      if (!turnstileSiteKey.trim()) {
+        setError("启用 Turnstile 时必须填写 Site Key");
+        return;
+      }
+      if (!turnstileSecretKey.trim() && !hasExistingTurnstileSecret) {
+        setError("启用 Turnstile 时必须填写 Secret Key");
+        return;
+      }
+    }
 
     const mergedInternalCidrs = Array.from(new Set([...selectedPresetCidrs, ...linesToList(customInternalCidrs)]));
 
@@ -224,6 +252,10 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
         panel: {
           ...config.panel,
           domain: cleanPanelDomain,
+          turnstile: {
+            site_key: turnstileEnabled ? turnstileSiteKey.trim() : "",
+            secret_key: turnstileEnabled ? turnstileSecretKey.trim() : "",
+          },
           cf_access: {
             enabled: cfEnabled,
             team_domain: cfTeamDomain.trim(),
@@ -270,7 +302,7 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
         },
       };
 
-      await api.putConfig({ config: next });
+      await api.putConfig({ config: next, clear_turnstile: !turnstileEnabled });
       setStatusMsg("项目配置与安全策略已保存并立即热生效");
       await onSaved();
     } catch (err) {
@@ -402,67 +434,146 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
 
         <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-5 flex flex-col justify-between gap-4">
           <div>
-            <h3 className="text-base font-semibold">统一接入限制</h3>
+            <h3 className="text-base font-semibold">代理域名统一接入限制</h3>
             <p className="mt-1 text-xs text-kumo-subtle">全局默认策略，约束所有「跟随全局」代理域名。</p>
           </div>
-          <Select
-            label="全局代理接入限制"
-            hideLabel={false}
-            value={globalAccessMode}
-            onValueChange={(v) => {
-              if (typeof v === "string" && VALID_GLOBAL_ACCESS.has(v)) {
-                setGlobalAccessMode(v as GlobalAccessMode);
-              }
-            }}
-          >
-            <Select.Option value="any">不限接入方式（公网 / 内网 / Cloudflare 均可）</Select.Option>
-            <Select.Option value="public">仅公网 IP 访问（允许公网直连、CF DNS 与 CF Tunnel）</Select.Option>
-            <Select.Option value="internal">仅内网 IP 访问（传统局域网 / VPN / 虚拟组网 / Mesh 组网）</Select.Option>
-            <Select.Option value="direct">仅公网 A 记录直连（不经 Cloudflare 与内网）</Select.Option>
-            <Select.Option value="cf_dns">仅 Cloudflare DNS 代理（小黄云回源）</Select.Option>
-            <Select.Option value="cf_tunnel">仅 Cloudflare Tunnel 隧道</Select.Option>
-          </Select>
+          <div className="space-y-2">
+            <Select
+              label="全局代理接入限制"
+              hideLabel={false}
+              value={globalAccessMode}
+              onValueChange={(v) => {
+                if (typeof v === "string" && VALID_GLOBAL_ACCESS.has(v)) {
+                  setGlobalAccessMode(v as GlobalAccessMode);
+                  if (v === "internal") {
+                    requestAnimationFrame(() => {
+                      document
+                        .getElementById("internal-cidrs-section")
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    });
+                  }
+                }
+              }}
+            >
+              <Select.Option value="any">不限（any）</Select.Option>
+              <Select.Option value="direct">公网直连（direct，直接解析到 ProxiHub）</Select.Option>
+              <Select.Option value="cdn">公网代理（cdn，Cloudflare CDN/Tunnel、EdgeOne、CloudFront 等）</Select.Option>
+              <Select.Option value="internal">内网（请配置内网 IP/CIDR）</Select.Option>
+            </Select>
+            {globalAccessMode === "internal" && (
+              <button
+                type="button"
+                onClick={() =>
+                  document
+                    .getElementById("internal-cidrs-section")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+                className="text-xs text-kumo-subtle underline underline-offset-2 hover:text-kumo-default cursor-pointer"
+              >
+                前往配置内网网段 CIDR ↓
+              </button>
+            )}
+          </div>
         </Surface>
       </div>
 
-      {/* 3. Cloudflare Access & Turnstile Project Settings */}
-      <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* 3. Internal CIDRs Checkboxes, Trusted Proxies & Upstream */}
+      <div id="internal-cidrs-section" className="scroll-mt-4">
+        <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-5 space-y-5">
           <div>
-            <h3 className="text-base font-semibold">Cloudflare Zero Trust 与 Turnstile</h3>
+            <h3 className="text-base font-semibold">内网网段定义、可信代理与上游出站</h3>
             <p className="text-xs text-kumo-subtle">
-              Turnstile 环境变量：<code className="font-mono">PROXIHUB_TURNSTILE_SITE_KEY</code> /{" "}
-              <code className="font-mono">PROXIHUB_TURNSTILE_SECRET_KEY</code>。
+              支持局域网、VPN、Mesh 虚拟组网等网段定义；勾选后可用于「内网」接入限制判定。
             </p>
           </div>
-          <Badge variant={turnstileActive ? "primary" : "outline"}>
-            Turnstile: {turnstileActive ? "已启用" : "未启用"}
-          </Badge>
-        </div>
 
-        <Switch label="启用 Cloudflare Access 认证联动" checked={cfEnabled} onCheckedChange={setCfEnabled} />
+          <div className="grid gap-6 md:grid-cols-2">
+            <div className="space-y-3">
+              <div className="text-xs font-medium">内网网段 CIDR（传统局域网 / VPN / 虚拟组网 / Mesh 组网）</div>
+              <div className="max-h-80 space-y-2 overflow-y-auto rounded-md border border-kumo-line bg-kumo-elevated/50 p-3">
+                <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+                  {INTERNAL_CIDR_PRESETS.map((preset) => (
+                    <label key={preset.cidr} className="flex items-start gap-2 text-xs cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={selectedPresetCidrs.includes(preset.cidr)}
+                        onChange={(e) => togglePresetCidr(preset.cidr, e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-kumo-line"
+                      />
+                      <span className="font-mono leading-snug">{preset.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label htmlFor="custom-internal-cidrs" className="block text-xs font-medium mb-1">
+                  自定义补充内网 CIDR（每行一个，默认留空）
+                </label>
+                <textarea
+                  id="custom-internal-cidrs"
+                  rows={2}
+                  value={customInternalCidrs}
+                  onChange={(e) => setCustomInternalCidrs(e.target.value)}
+                  className="w-full rounded-md border border-kumo-line bg-kumo-elevated p-2.5 font-mono text-xs"
+                  placeholder="默认留空；如需补充自定义私有网段可每行填写一个 CIDR"
+                  spellCheck={false}
+                />
+              </div>
+            </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label="Cloudflare Access Team Domain（启用时必填）"
-            value={cfTeamDomain}
-            onChange={(e) => setCfTeamDomain(e.target.value)}
-            placeholder="myteam.cloudflareaccess.com"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-          />
-          <Input
-            label="Application Audience (AUD) Tag"
-            value={cfAUD}
-            onChange={(e) => setCfAUD(e.target.value)}
-            placeholder="64 位 hex AUD 标识"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-          />
-        </div>
-      </Surface>
+            <div className="flex flex-col">
+              <label htmlFor="trusted-proxies" className="block text-xs font-medium mb-1">
+                可信前置代理 CIDR（允许传递 CF-Connecting-IP / X-Real-IP）
+              </label>
+              <textarea
+                id="trusted-proxies"
+                rows={6}
+                value={trustedProxies}
+                onChange={(e) => setTrustedProxies(e.target.value)}
+                className="flex-1 w-full rounded-md border border-kumo-line bg-kumo-elevated p-2.5 font-mono text-xs"
+                placeholder="每行一个反代或回源节点 CIDR，默认留空"
+                spellCheck={false}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="上游出站代理（可选 HTTP / SOCKS5）"
+              value={upstreamProxy}
+              onChange={(e) => setUpstreamProxy(e.target.value)}
+              placeholder="例如 socks5://127.0.0.1:1080"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+            <Input
+              label="Registry Token 缓存有效期"
+              value={tokenTTL}
+              onChange={(e) => setTokenTTL(e.target.value)}
+              placeholder="4m"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+            <Input
+              label="Docker Hub 账号（可选，提高拉取配额）"
+              value={dockerUser}
+              onChange={(e) => setDockerUser(e.target.value)}
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+            <Input
+              label="Docker Hub Token / 密码（留空或 ******** 保持不变）"
+              type="password"
+              value={dockerPass}
+              onChange={(e) => setDockerPass(e.target.value)}
+              autoComplete="new-password"
+            />
+          </div>
+        </Surface>
+      </div>
 
       {/* 4. Concurrent Connection Limits & HTTP Rate Limit */}
       <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-5 space-y-5">
@@ -653,97 +764,74 @@ export function SecurityTab({ config, turnstileActive, onSaved }: SecurityTabPro
         </div>
       </Surface>
 
-      {/* 8. Internal CIDRs Checkboxes, Trusted Proxies & Upstream */}
+      {/* 8. Cloudflare Access & Turnstile Project Settings */}
       <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-5 space-y-5">
-        <div>
-          <h3 className="text-base font-semibold">内网网段定义、可信代理与上游出站</h3>
-          <p className="text-xs text-kumo-subtle">
-            支持局域网、VPN、Mesh 虚拟组网等网段定义，默认不预置。
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-semibold">Cloudflare Zero Trust 与 Turnstile</h3>
+            <p className="text-xs text-kumo-subtle">
+              可在此直接配置并热保存；环境变量 <code className="font-mono">PROXIHUB_TURNSTILE_SITE_KEY</code> /{" "}
+              <code className="font-mono">PROXIHUB_TURNSTILE_SECRET_KEY</code> 仍可用于启动覆盖。
+            </p>
+          </div>
+          <Badge variant={turnstileActive ? "primary" : "outline"}>
+            Turnstile: {turnstileActive ? "已启用" : "未启用"}
+          </Badge>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="space-y-3">
-            <div className="text-xs font-medium">内网网段 CIDR（传统局域网 / VPN / 虚拟组网 / Mesh 组网）</div>
-            <div className="space-y-2 rounded-md border border-kumo-line bg-kumo-elevated/50 p-3">
-              {INTERNAL_CIDR_PRESETS.map((preset) => (
-                <label key={preset.cidr} className="flex items-center gap-2 text-xs cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={selectedPresetCidrs.includes(preset.cidr)}
-                    onChange={(e) => togglePresetCidr(preset.cidr, e.target.checked)}
-                    className="h-4 w-4 rounded border-kumo-line"
-                  />
-                  <span className="font-mono">{preset.label}</span>
-                </label>
-              ))}
-            </div>
-            <div>
-              <label htmlFor="custom-internal-cidrs" className="block text-xs font-medium mb-1">
-                自定义补充内网 CIDR（每行一个，默认留空）
-              </label>
-              <textarea
-                id="custom-internal-cidrs"
-                rows={2}
-                value={customInternalCidrs}
-                onChange={(e) => setCustomInternalCidrs(e.target.value)}
-                className="w-full rounded-md border border-kumo-line bg-kumo-elevated p-2.5 font-mono text-xs"
-                placeholder="默认留空；如需补充自定义私有网段可每行填写一个 CIDR"
-                spellCheck={false}
-              />
-            </div>
-          </div>
+        <div className="space-y-4">
+          <Switch label="启用 Cloudflare Access 认证联动" checked={cfEnabled} onCheckedChange={setCfEnabled} />
 
-          <div className="flex flex-col">
-            <label htmlFor="trusted-proxies" className="block text-xs font-medium mb-1">
-              可信前置代理 CIDR（允许传递 CF-Connecting-IP / X-Real-IP）
-            </label>
-            <textarea
-              id="trusted-proxies"
-              rows={6}
-              value={trustedProxies}
-              onChange={(e) => setTrustedProxies(e.target.value)}
-              className="flex-1 w-full rounded-md border border-kumo-line bg-kumo-elevated p-2.5 font-mono text-xs"
-              placeholder="每行一个反代或回源节点 CIDR，默认留空"
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Cloudflare Access Team Domain（启用时必填）"
+              value={cfTeamDomain}
+              onChange={(e) => setCfTeamDomain(e.target.value)}
+              placeholder="myteam.cloudflareaccess.com"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+            <Input
+              label="Application Audience (AUD) Tag（启用时必填）"
+              value={cfAUD}
+              onChange={(e) => setCfAUD(e.target.value)}
+              placeholder="64 位 hex AUD 标识"
+              autoCorrect="off"
+              autoCapitalize="none"
               spellCheck={false}
             />
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label="上游出站代理（可选 HTTP / SOCKS5）"
-            value={upstreamProxy}
-            onChange={(e) => setUpstreamProxy(e.target.value)}
-            placeholder="例如 socks5://127.0.0.1:1080"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
+        <div className="space-y-4 border-t border-kumo-line pt-4">
+          <Switch
+            label="启用 Cloudflare Turnstile 登录人机验证"
+            checked={turnstileEnabled}
+            onCheckedChange={setTurnstileEnabled}
           />
-          <Input
-            label="Registry Token 缓存有效期"
-            value={tokenTTL}
-            onChange={(e) => setTokenTTL(e.target.value)}
-            placeholder="4m"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-          />
-          <Input
-            label="Docker Hub 账号（可选，提高拉取配额）"
-            value={dockerUser}
-            onChange={(e) => setDockerUser(e.target.value)}
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-          />
-          <Input
-            label="Docker Hub Token / 密码（留空或 ******** 保持不变）"
-            type="password"
-            value={dockerPass}
-            onChange={(e) => setDockerPass(e.target.value)}
-            autoComplete="new-password"
-          />
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Turnstile Site Key"
+              value={turnstileSiteKey}
+              onChange={(e) => setTurnstileSiteKey(e.target.value)}
+              placeholder="例如 0x4AAAAAAA..."
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              disabled={!turnstileEnabled}
+            />
+            <Input
+              label="Turnstile Secret Key"
+              type="password"
+              value={turnstileSecretKey}
+              onChange={(e) => setTurnstileSecretKey(e.target.value)}
+              placeholder={hasExistingTurnstileSecret ? "********（留空保持不变）" : "填写 Turnstile Secret Key"}
+              autoComplete="new-password"
+              disabled={!turnstileEnabled}
+            />
+          </div>
         </div>
       </Surface>
 

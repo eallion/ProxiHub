@@ -48,7 +48,7 @@ upstream:
 
 # 动态域名绑定列表（一域一平台，内置示例 *.example.com 默认保持禁用，请替换为实际域名并设 enabled: true）
 # kind:        registry | github | huggingface
-# access_mode: inherit（跟随全局） | any | public | internal | direct | cf_dns | cf_tunnel
+# access_mode: inherit（跟随全局） | any | direct | cdn | internal
 domains:
   - id: "docker"
     domain: "docker.example.com"
@@ -318,8 +318,8 @@ domains:
     rewrite_xet: true
 
 security:
-  # 全局统一接入限制（默认应用于所有 access_mode: inherit 的代理域名，不影响登录查看面板）
-  # 可选值: any | public | internal | direct | cf_dns | cf_tunnel
+  # 代理域名统一接入限制（默认应用于所有 access_mode: inherit 的代理域名，不影响登录查看面板）
+  # 可选值: any（不限） | direct（公网直连） | cdn（公网代理，含 CF CDN/Tunnel、EdgeOne、CloudFront 等） | internal（内网 / VPN / Mesh）
   access_mode: "any"
 
   # 请求频次限制（IPv4 /32、IPv6 /64）
