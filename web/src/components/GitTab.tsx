@@ -332,20 +332,7 @@ export function GitTab({ overview }: GitTabProps) {
     <div className="space-y-6">
       {/* Main Full-Width Git Smart Input Card */}
       <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-5 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">Git 与源码加速</h2>
-          {selectedDomain && (
-            <Badge variant="outline" className="shrink-0 font-mono text-xs gap-1.5">
-              <ServiceIcon
-                id={selectedDomain.id}
-                upstream={selectedDomain.upstream}
-                kind={selectedDomain.kind}
-                size={13}
-              />
-              <span>{selectedDomain.domain}</span>
-            </Badge>
-          )}
-        </div>
+        <h2 className="text-base font-semibold">Git 与源码加速</h2>
 
         {gitDomains.length === 0 || !selectedDomain || !parsed ? (
           <div className="rounded-md border border-kumo-line bg-kumo-elevated p-4 text-xs text-kumo-subtle">
@@ -366,6 +353,19 @@ export function GitTab({ overview }: GitTabProps) {
                   />
                 </div>
               )}
+
+              <div className="flex flex-wrap items-center gap-2 text-xs text-kumo-subtle">
+                <span>当前代理域名</span>
+                <Badge variant="outline" className="font-mono text-xs gap-1.5">
+                  <ServiceIcon
+                    id={selectedDomain.id}
+                    upstream={selectedDomain.upstream}
+                    kind={selectedDomain.kind}
+                    size={13}
+                  />
+                  <span>{selectedDomain.domain}</span>
+                </Badge>
+              </div>
 
               <Input
                 label="目标地址或仓库路径"

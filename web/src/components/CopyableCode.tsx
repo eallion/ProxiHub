@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@cloudflare/kumo";
-import { Check, Copy } from "@phosphor-icons/react";
+import { Check, Copy, Info } from "@phosphor-icons/react";
 
 interface CopyableCodeProps {
   label: string;
   code: string;
   multiline?: boolean;
+  tone?: "default" | "notice";
 }
 
 function legacyCopyText(text: string): boolean {
@@ -21,7 +22,7 @@ function legacyCopyText(text: string): boolean {
   }
 }
 
-export function CopyableCode({ label, code, multiline = false }: CopyableCodeProps) {
+export function CopyableCode({ label, code, multiline = false, tone = "default" }: CopyableCodeProps) {
   const codeId = useId();
   const [statusMessage, setStatusMessage] = useState("");
   const [copied, setCopied] = useState(false);
@@ -67,9 +68,22 @@ export function CopyableCode({ label, code, multiline = false }: CopyableCodePro
   }
 
   return (
-    <div className="rounded-md border border-kumo-line bg-kumo-elevated">
+    <div
+      className={
+        tone === "notice"
+          ? "notice-surface rounded-md border"
+          : "rounded-md border border-kumo-line bg-kumo-elevated"
+      }
+    >
       <div className="flex items-center justify-between gap-3 border-b border-kumo-line px-3 py-2">
-        <span className="text-xs font-medium text-kumo-subtle">{label}</span>
+        <span
+          className={`flex items-center gap-1.5 text-xs font-medium ${
+            tone === "notice" ? "notice-title" : "text-kumo-subtle"
+          }`}
+        >
+          {tone === "notice" && <Info size={14} aria-hidden="true" />}
+          {label}
+        </span>
         <div className="relative flex items-center gap-2">
           <span
             role="status"

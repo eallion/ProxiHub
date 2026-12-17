@@ -416,7 +416,7 @@ func (a *APIHandler) handleOverview(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"panel_domain":       snap.Config.Panel.Domain,
 			"client_ip":          "",
-			"ingress_channel":    "",
+			"ingress_channel":    info.Channel,
 			"authenticated":      false,
 			"username":           "",
 			"cf_access_email":    "",

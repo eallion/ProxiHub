@@ -4,6 +4,7 @@ export interface RegistryCommandItem {
   label: string;
   code: string;
   multiline?: boolean;
+  tone?: "default" | "notice";
 }
 
 const CANONICAL_EXAMPLE_IMAGES: Record<string, string> = {
@@ -175,6 +176,7 @@ export function buildRegistryCommands(domain: DomainBinding, rawInput: string): 
         label: "/etc/docker/daemon.json 全局加速配置",
         code: mirrorConfig,
         multiline: true,
+        tone: "notice",
       },
     ];
   }

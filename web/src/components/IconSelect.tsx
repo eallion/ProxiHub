@@ -122,11 +122,11 @@ export function IconSelect<T extends string = string>({
         aria-activedescendant={activeDescendant}
         onClick={() => setOpen((prev) => !prev)}
         onKeyDown={handleKeyDown}
-        className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-kumo-line bg-kumo-base px-3 text-left text-sm text-kumo-default transition-colors hover:bg-kumo-elevated/40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-kumo-brand,#f6821f)] cursor-pointer"
+        className="flex h-9 w-full items-center justify-between gap-1.5 rounded-lg bg-kumo-control px-3 text-left text-base text-kumo-default ring ring-kumo-hairline transition-colors hover:bg-kumo-elevated/40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-kumo-brand,#f6821f)] cursor-pointer"
       >
         <span className="flex min-w-0 items-center gap-2">
           {selectedOption?.icon}
-          <span className="truncate font-medium">{selectedOption?.label ?? "-"}</span>
+          <span className="truncate">{selectedOption?.label ?? "-"}</span>
           {hasDuplicateLabel && selectedOption?.sublabel && (
             <span className="truncate font-mono text-[11px] text-kumo-subtle">({selectedOption.sublabel})</span>
           )}

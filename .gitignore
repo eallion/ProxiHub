@@ -1,9 +1,17 @@
 bin/
 config.yaml
 deploy/data/
+deploy/.env
 web/node_modules/
+node_modules/
 web/dist/*
 !web/dist/.keep
+*.tsbuildinfo
+web/.vite/
+.env
+.env.local
+.env.*.local
 *.log
+coverage/
 .DS_Store
 .Trash-*/

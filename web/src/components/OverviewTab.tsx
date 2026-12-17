@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Badge, Button, Input, Surface } from "@cloudflare/kumo";
+import { Info } from "@phosphor-icons/react";
 import { CopyableCode } from "./CopyableCode";
 import { IconSelect, type IconSelectOption } from "./IconSelect";
 import { ServiceIcon } from "./ServiceIcon";
@@ -24,6 +25,16 @@ const CHANNEL_LABEL: Record<string, string> = {
   cf_dns: "Cloudflare DNS",
   cf_tunnel: "Cloudflare Tunnel",
 };
+
+function isExamplePlaceholderDomain(domain: string): boolean {
+  const clean = domain.trim().toLowerCase().replace(/\.+$/, "");
+  return clean === "example.com" || clean.endsWith(".example.com");
+}
+
+function isBindableDomain(domain: string): boolean {
+  const clean = domain.trim();
+  return clean !== "" && !isExamplePlaceholderDomain(clean);
+}
 
 // Command generator order for Registry / Hugging Face mirrors:
 // 1. docker  2. ghcr  3. nvcr  4. remaining registries by popularity  5. huggingface last
@@ -66,9 +77,13 @@ function maskClientIP(ip: string): string {
 }
 
 export function OverviewTab({ overview, onOpenDomains }: OverviewTabProps) {
-  const allEnabledDomains = useMemo(() => {
-    return overview.domains.filter((d) => d.enabled && d.domain.trim() !== "");
+  const bindableDomains = useMemo(() => {
+    return overview.domains.filter((d) => isBindableDomain(d.domain));
   }, [overview.domains]);
+
+  const allEnabledDomains = useMemo(() => {
+    return bindableDomains.filter((d) => d.enabled);
+  }, [bindableDomains]);
 
   const mirrorDomains = useMemo(() => {
     return allEnabledDomains
@@ -110,6 +125,9 @@ export function OverviewTab({ overview, onOpenDomains }: OverviewTabProps) {
     return buildHuggingFaceCommands(selectedMirror.domain, hfModel);
   }, [selectedMirror, currentImageInput, hfModel]);
 
+  const globalAccessLabel = CHANNEL_LABEL[overview.global_access_mode] ?? overview.global_access_mode;
+  const ingressLabel = CHANNEL_LABEL[overview.ingress_channel] ?? (overview.ingress_channel || "-");
+
   return (
     <div className="space-y-6">
       {/* Status Summary Grid */}
@@ -117,11 +135,7 @@ export function OverviewTab({ overview, onOpenDomains }: OverviewTabProps) {
         <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-4">
           <div className="text-xs text-kumo-subtle">面板接入通道</div>
           <div className="mt-2 flex items-center gap-2">
-            {overview.authenticated ? (
-              <Badge variant="primary">{CHANNEL_LABEL[overview.ingress_channel] ?? overview.ingress_channel}</Badge>
-            ) : (
-              <span className="text-xs text-kumo-subtle">登录后可见</span>
-            )}
+            <Badge variant="primary">{ingressLabel}</Badge>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs text-kumo-subtle">
             <span>客户端 IP:</span>
@@ -143,25 +157,11 @@ export function OverviewTab({ overview, onOpenDomains }: OverviewTabProps) {
           </div>
         </Surface>
 
-        <Surface className="rounded-lg border border-kumo-line bg-kumo-base transition-colors hover:border-[var(--color-kumo-brand,#f6821f)]/60">
-          <button
-            type="button"
-            onClick={onOpenDomains}
-            aria-label={`查看或管理已启用代理域名，当前已启用 ${allEnabledDomains.length} / ${overview.domains.length}`}
-            className="w-full h-full rounded-lg p-4 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-kumo-brand,#f6821f)]"
-          >
-            <div className="flex items-center justify-between gap-2 text-xs text-kumo-subtle">
-              <span>已启用代理域名</span>
-              <span className="text-[11px] font-medium text-kumo-default">管理 →</span>
-            </div>
-            <div className="mt-1 font-mono text-2xl font-semibold tabular-nums">
-              {allEnabledDomains.length}{" "}
-              <span className="text-sm font-normal text-kumo-subtle">/ {overview.domains.length}</span>
-            </div>
-            <div className="mt-1 text-xs text-kumo-subtle">
-              全局接入: {CHANNEL_LABEL[overview.global_access_mode] ?? overview.global_access_mode}
-            </div>
-          </button>
+        <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-4">
+          <div className="text-xs text-kumo-subtle">全局接入</div>
+          <div className="mt-2 flex items-center gap-2">
+            <Badge variant="primary">{globalAccessLabel}</Badge>
+          </div>
         </Surface>
 
         <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-4">
@@ -184,22 +184,46 @@ export function OverviewTab({ overview, onOpenDomains }: OverviewTabProps) {
         </Surface>
       </div>
 
-      {/* Full-Width Docker / OCI Registries & Hugging Face Command Generator */}
-      <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-5 space-y-5">
+      {overview.global_access_mode === "internal" && (
+        <div className="notice-surface flex items-start gap-2.5 rounded-lg border p-3.5 text-xs">
+          <Info size={16} className="notice-title mt-0.5 shrink-0" aria-hidden="true" />
+          <div>
+            <div className="notice-title font-medium">当前全局接入方式为「内网组网」</div>
+            <div className="mt-1 text-kumo-subtle">
+              仅内网 / VPN / 私有组网客户端可访问已启用的代理域名，公网客户端将被拒绝。
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">容器镜像与 Hugging Face 加速</h2>
-          {selectedMirror && (
-            <Badge variant="outline" className="shrink-0 font-mono text-xs gap-1.5">
-              <ServiceIcon
-                id={selectedMirror.id}
-                upstream={selectedMirror.upstream}
-                kind={selectedMirror.kind}
-                size={13}
-              />
-              <span>{selectedMirror.domain}</span>
-            </Badge>
+          <div>
+            <div className="text-xs text-kumo-subtle">已启用的代理域名</div>
+            <div className="mt-1 font-mono text-2xl font-semibold tabular-nums">
+              {allEnabledDomains.length}
+              <span className="text-sm font-normal text-kumo-subtle">/{bindableDomains.length}</span>
+            </div>
+          </div>
+          {overview.authenticated ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onOpenDomains}
+              aria-label={`查看或管理已启用代理域名，当前已启用 ${allEnabledDomains.length}/${bindableDomains.length}`}
+            >
+              管理域名绑定
+            </Button>
+          ) : (
+            <span className="text-xs text-kumo-subtle">登录后可管理域名绑定</span>
           )}
         </div>
+      </Surface>
+
+      {/* Full-Width Docker / OCI Registries & Hugging Face Command Generator */}
+      <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-5 space-y-5">
+        <h2 className="text-base font-semibold">容器镜像与 Hugging Face 加速</h2>
 
         {mirrorDomains.length === 0 || !selectedMirror ? (
           <div className="rounded-md border border-kumo-line bg-kumo-elevated p-4 text-xs text-kumo-subtle">
@@ -243,6 +267,19 @@ export function OverviewTab({ overview, onOpenDomains }: OverviewTabProps) {
               )}
             </div>
 
+            <div className="flex flex-wrap items-center gap-2 text-xs text-kumo-subtle">
+              <span>当前代理域名</span>
+              <Badge variant="outline" className="font-mono text-xs gap-1.5">
+                <ServiceIcon
+                  id={selectedMirror.id}
+                  upstream={selectedMirror.upstream}
+                  kind={selectedMirror.kind}
+                  size={13}
+                />
+                <span>{selectedMirror.domain}</span>
+              </Badge>
+            </div>
+
             <div className="space-y-4">
               {generatedCommands.map((cmd) => (
                 <CopyableCode
@@ -250,6 +287,7 @@ export function OverviewTab({ overview, onOpenDomains }: OverviewTabProps) {
                   label={cmd.label}
                   code={cmd.code}
                   multiline={cmd.multiline}
+                  tone={cmd.tone}
                 />
               ))}
             </div>

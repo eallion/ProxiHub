@@ -237,6 +237,9 @@ func TestPublicViewExposesOnlyOverviewAndGitRelease(t *testing.T) {
 	rtPublic, _ := newTestRouter(t, func(cfg *config.Config) {
 		cfg.Panel.PublicView = true
 	})
+	rtPublic.stats.ProxyRequests.Add(19)
+	rtPublic.stats.BlockedACL.Add(3)
+	rtPublic.stats.RateLimited.Add(2)
 
 	reqStatus = httptest.NewRequest(http.MethodGet, "https://proxihub.example.com/api/auth/status", nil)
 	reqStatus.RemoteAddr = "203.0.113.8:9000"
@@ -255,6 +258,11 @@ func TestPublicViewExposesOnlyOverviewAndGitRelease(t *testing.T) {
 	if recOverview.Code != http.StatusOK || !strings.Contains(bodyOverview, `"authenticated":false`) ||
 		!strings.Contains(bodyOverview, `"domains"`) {
 		t.Fatalf("expected public overview response, got %d %s", recOverview.Code, bodyOverview)
+	}
+	if !strings.Contains(bodyOverview, `"proxy_requests":19`) ||
+		!strings.Contains(bodyOverview, `"blocked_acl":3`) ||
+		!strings.Contains(bodyOverview, `"rate_limited":2`) {
+		t.Fatalf("expected real stats in public overview, got %s", bodyOverview)
 	}
 	if strings.Contains(bodyOverview, "203.0.113.8") || strings.Contains(bodyOverview, `"username":"admin"`) {
 		t.Fatalf("public overview must not leak client IP or username: %s", bodyOverview)

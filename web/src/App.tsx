@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Surface, Tabs } from "@cloudflare/kumo";
+import { Badge, Button, Tabs } from "@cloudflare/kumo";
 import { ArrowsClockwise, ShieldCheck } from "@phosphor-icons/react";
 import { AccountTab } from "./components/AccountTab";
 import { DomainsTab } from "./components/DomainsTab";
@@ -63,6 +63,12 @@ export function App() {
   }, [loadData]);
 
   useEffect(() => {
+    if (authStatus && !authStatus.authenticated && !PUBLIC_TABS.has(activeTab)) {
+      setActiveTab("overview");
+    }
+  }, [authStatus, activeTab]);
+
+  useEffect(() => {
     const consoleVisible = Boolean(authStatus?.authenticated || authStatus?.public_view);
     document.title = consoleVisible
       ? (TAB_TITLES[activeTab] ?? "ProxiHub · 综合代理控制台")
@@ -75,6 +81,7 @@ export function App() {
     } finally {
       setOverview(null);
       setConfig(null);
+      setActiveTab("overview");
       await loadData();
     }
   }
@@ -116,7 +123,18 @@ export function App() {
   }
 
   const authenticated = authStatus.authenticated;
-  const loginRequired = !authenticated && !PUBLIC_TABS.has(activeTab);
+  const tabs = authenticated
+    ? [
+        { value: "overview", label: "镜像与概览" },
+        { value: "git", label: "Git 加速" },
+        { value: "domains", label: "域名绑定" },
+        { value: "security", label: "项目与安全设置" },
+        { value: "account", label: "账号管理" },
+      ]
+    : [
+        { value: "overview", label: "镜像与概览" },
+        { value: "git", label: "Git 加速" },
+      ];
 
   return (
     <div className="min-h-dvh flex flex-col">
@@ -194,13 +212,7 @@ export function App() {
             value={activeTab}
             onValueChange={(val: string) => setActiveTab(val)}
             variant="underline"
-            tabs={[
-              { value: "overview", label: "镜像与概览" },
-              { value: "git", label: "Git 加速" },
-              { value: "domains", label: "域名绑定" },
-              { value: "security", label: "项目与安全设置" },
-              { value: "account", label: "账号管理" },
-            ]}
+            tabs={tabs}
           />
         </nav>
       </header>
@@ -214,14 +226,6 @@ export function App() {
 
         {!overview ? (
           <div className="text-sm text-kumo-subtle">正在加载配置数据...</div>
-        ) : loginRequired ? (
-          <Surface className="rounded-lg border border-kumo-line bg-kumo-base p-6 space-y-3">
-            <div className="text-sm font-medium">该页面需要登录后查看</div>
-            <p className="text-xs text-kumo-subtle">请先登录管理控制台以访问域名绑定、项目与安全设置及账号管理页面。</p>
-            <Button type="button" variant="primary" size="sm" onClick={() => setLoginOpen(true)}>
-              登录控制台
-            </Button>
-          </Surface>
         ) : (
           <>
             {activeTab === "overview" && (

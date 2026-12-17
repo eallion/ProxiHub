@@ -103,3 +103,12 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
 }
+
+.notice-surface {
+  border-color: color-mix(in oklab, var(--color-kumo-warning) 30%, var(--color-kumo-line));
+  background-color: color-mix(in oklab, var(--color-kumo-warning-tint) 16%, var(--color-kumo-base));
+}
+
+.notice-title {
+  color: var(--text-color-kumo-warning);
+}
