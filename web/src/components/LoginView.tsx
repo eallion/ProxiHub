@@ -51,7 +51,7 @@ export function LoginView({ authStatus, onAuthenticated, onBack }: LoginViewProp
   const needTurnstile = Boolean(authStatus.turnstile_enabled && authStatus.turnstile_site_key);
   const webAuthnSupported = typeof window !== "undefined" && Boolean(window.PublicKeyCredential);
   const canPasskey = Boolean(authStatus.passkey_available && webAuthnSupported);
-  const canCFAccess = Boolean(authStatus.cf_access_enabled && authStatus.cf_access_ready && !authStatus.cf_access_unbound);
+  const canCFAccess = Boolean(authStatus.cf_access_enabled && !authStatus.cf_access_unbound);
 
   useEffect(() => {
     const siteKey = authStatus.turnstile_site_key;
@@ -233,7 +233,7 @@ export function LoginView({ authStatus, onAuthenticated, onBack }: LoginViewProp
           </div>
           <div className="flex items-center gap-2">
             {onBack && (
-              <Button type="button" variant="secondary" size="sm" onClick={onBack}>
+              <Button type="button" variant="secondary" size="sm" className="h-8" onClick={onBack}>
                 返回公开页面
               </Button>
             )}

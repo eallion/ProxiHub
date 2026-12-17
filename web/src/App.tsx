@@ -194,42 +194,44 @@ export function App() {
                   </Button>
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Content align="end" sideOffset={6} className="min-w-52">
-                  <DropdownMenu.Label>账户与导航</DropdownMenu.Label>
-                  <DropdownMenu.Item
-                    icon={<House size={14} aria-hidden="true" />}
-                    selected={activeTab === "overview"}
-                    onClick={() => setActiveTab("overview")}
-                  >
-                    镜像与概览
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    icon={<GitBranch size={14} aria-hidden="true" />}
-                    selected={activeTab === "git"}
-                    onClick={() => setActiveTab("git")}
-                  >
-                    Git 加速
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    icon={<Globe size={14} aria-hidden="true" />}
-                    selected={activeTab === "domains"}
-                    onClick={() => setActiveTab("domains")}
-                  >
-                    域名绑定
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    icon={<Gear size={14} aria-hidden="true" />}
-                    selected={activeTab === "security"}
-                    onClick={() => setActiveTab("security")}
-                  >
-                    项目与安全设置
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    icon={<User size={14} aria-hidden="true" />}
-                    selected={activeTab === "account"}
-                    onClick={() => setActiveTab("account")}
-                  >
-                    账号管理
-                  </DropdownMenu.Item>
+                  <DropdownMenu.Group>
+                    <DropdownMenu.Label>账户与导航</DropdownMenu.Label>
+                    <DropdownMenu.Item
+                      icon={<House size={14} aria-hidden="true" />}
+                      selected={activeTab === "overview"}
+                      onClick={() => setActiveTab("overview")}
+                    >
+                      镜像与概览
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
+                      icon={<GitBranch size={14} aria-hidden="true" />}
+                      selected={activeTab === "git"}
+                      onClick={() => setActiveTab("git")}
+                    >
+                      Git 加速
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
+                      icon={<Globe size={14} aria-hidden="true" />}
+                      selected={activeTab === "domains"}
+                      onClick={() => setActiveTab("domains")}
+                    >
+                      域名绑定
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
+                      icon={<Gear size={14} aria-hidden="true" />}
+                      selected={activeTab === "security"}
+                      onClick={() => setActiveTab("security")}
+                    >
+                      项目与安全设置
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
+                      icon={<User size={14} aria-hidden="true" />}
+                      selected={activeTab === "account"}
+                      onClick={() => setActiveTab("account")}
+                    >
+                      账号管理
+                    </DropdownMenu.Item>
+                  </DropdownMenu.Group>
                   <DropdownMenu.Separator />
                   <DropdownMenu.LinkItem
                     href="https://github.com/eallion/ProxiHub"

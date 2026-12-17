@@ -464,7 +464,7 @@ curl -fL -C - -o config.json "https://hf.example.io/Qwen/Qwen2.5-7B-Instruct/res
   PROXIHUB_ADMIN_CF_EMAIL=user@example.com
   ```
 
-- **方式 B（在面板热配置）**：使用账号密码登录控制台后，进入 **“项目与安全设置” -> “Cloudflare Zero Trust 与 Turnstile”**，开启 **“启用 Cloudflare Access 认证联动”** 并填入 `Team Domain` 与 `Audience (AUD) Tag`。
+- **方式 B（在面板热配置）**：使用账号密码登录控制台后，进入 **“账号管理” -> “Cloudflare Zero Trust 与 Turnstile”**，开启 **“启用 Cloudflare Access 认证联动”** 并填入 `Team Domain` 与 `Audience (AUD) Tag`。
 
 > **安全校验机制**：
 >
