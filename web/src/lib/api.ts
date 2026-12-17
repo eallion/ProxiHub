@@ -40,6 +40,7 @@ export interface PanelUser {
 
 export interface AuthStatusResponse {
   authenticated: boolean;
+  version: string;
   panel_domain: string;
   public_view: boolean;
   username?: string;

@@ -106,6 +106,8 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -155,7 +157,7 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           for arch in amd64 arm64; do
             BIN="proxihub"
-            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "dist/${BIN}" ./cmd/proxihub
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w -X github.com/eallion/ProxiHub/internal/server.Version=${TAG}" -o "dist/${BIN}" ./cmd/proxihub
             tar -C dist -czf "dist/proxihub-${TAG}-linux-${arch}.tar.gz" "${BIN}"
             rm -f "dist/${BIN}"
           done

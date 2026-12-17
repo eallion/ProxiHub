@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="ProxiHub">
+  <rect width="64" height="64" rx="16" fill="#F6821F"/>
+  <path d="M23 47V17h11.5C43 17 48 21.8 48 28.5S43 40 34.5 40H23" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="45" cy="46" r="5" fill="#FFFFFF"/>
+</svg>

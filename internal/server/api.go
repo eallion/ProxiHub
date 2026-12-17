@@ -16,6 +16,10 @@ import (
 
 const secretPlaceholder = "********"
 
+// Version is injected at build time via
+// -ldflags "-X github.com/eallion/ProxiHub/internal/server.Version=vX.Y.Z".
+var Version = "dev"
+
 type contextKey string
 
 const authContextKey contextKey = "proxihub_auth"
@@ -159,6 +163,7 @@ func (a *APIHandler) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 
 	payload := map[string]any{
 		"authenticated":     res.Authenticated,
+		"version":           Version,
 		"panel_domain":      snap.Config.Panel.Domain,
 		"public_view":       snap.Config.Panel.PublicView,
 		"turnstile_enabled": snap.Config.Panel.Turnstile.Active(),

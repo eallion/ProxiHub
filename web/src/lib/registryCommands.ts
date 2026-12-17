@@ -157,6 +157,12 @@ export function buildRegistryCommands(domain: DomainBinding, rawInput: string): 
     const mirrorConfig = JSON.stringify({ "registry-mirrors": [`https://${proxyDomain}`] }, null, 2);
     return [
       {
+        label: "/etc/docker/daemon.json 全局加速配置",
+        code: mirrorConfig,
+        multiline: true,
+        tone: "notice",
+      },
+      {
         label: "docker pull",
         code: `docker pull ${proxiedRef}`,
       },
@@ -175,12 +181,6 @@ export function buildRegistryCommands(domain: DomainBinding, rawInput: string): 
       {
         label: "containerd (ctr) retag 为 docker.io 镜像名",
         code: `sudo ctr images tag ${proxiedRef} docker.io/${ctrFullTarget}`,
-      },
-      {
-        label: "/etc/docker/daemon.json 全局加速配置",
-        code: mirrorConfig,
-        multiline: true,
-        tone: "notice",
       },
     ];
   }
